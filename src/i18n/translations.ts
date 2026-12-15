@@ -290,7 +290,7 @@ export const ar: Record<string, string> = {
     'هل أنت متأكد من حذف سجل الدخل؟ لا يمكن التراجع عن هذا الإجراء.',
   'Income earned': 'الدخل المكتسب',
   'records logged': 'سجلات',
-  'km driven': 'كم مكافَأ',
+  'km driven': 'كيلومتر مُقَطع',
   'Low income logging': 'تسجيل دخل منخفض',
   'Earnings for': 'أرباح',
 
@@ -484,6 +484,9 @@ export const ar: Record<string, string> = {
   'Add your Groq API key to .env.local as VITE_GROQ_API_KEY, then restart the app.':
     'أضِف مفتاح Groq إلى .env.local باسم VITE_GROQ_API_KEY ثم أعد تشغيل التطبيق.',
   'Ask about your car here — text or voice.': 'اسأل عن سيارتك هنا — نصًا أو صوتًا.',
+  'Am I making money this month?': 'هل أجني أموالًا هذا الشهر؟',
+  'What is my average cost per km?': 'ما هو متوسط التكلفة لكل كيلومتر؟',
+  'When is my car due for service?': 'متى يستحق سيارتي الصيانة؟',
   'Thinking…': 'يفكّر…',
   'Type a message…': 'اكتب رسالة…',
   'Listening…': 'يستمع…',

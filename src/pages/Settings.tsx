@@ -3,23 +3,14 @@ import { User, Bell, Download, LogOut, Moon, Sun, Save, AlertCircle, Languages }
 import { useData } from '../context/data'
 import { useAuth } from '../context/auth'
 import { useI18n } from '../context/i18n'
+import { useTheme } from '../context/theme'
 import { useToast } from '../components/ui'
-import {
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  Field,
-  Input,
-  Modal,
-  PageHeader,
-  Select,
-  Switch,
-  Tabs,
-} from '../components/ui'
+import { Button, Card, CardHeader, Field, Input, PageHeader, Select, Switch } from '../components/ui'
 import { CURRENCIES } from '../lib/catalog'
 import { formatDate, todayISO } from '../lib/format'
 import type { CurrencyCode, DistanceUnit } from '../lib/types'
+
+const DEFAULT_REMINDER_THRESHOLD_KM = 500
 
 export function SettingsPage() {
   const { settings, saveSettings, loading: settingsLoading } = useData()
@@ -35,7 +26,7 @@ export function SettingsPage() {
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>(settings?.distance_unit ?? 'km')
   const [notificationsEnabled, setNotificationsEnabled] = useState(settings?.notifications_enabled ?? true)
   const [browserNotifications, setBrowserNotifications] = useState(settings?.browser_notifications ?? false)
-  const [reminderThreshold, setReminderThreshold] = useState(settings?.reminder_threshold_km ?? 500)
+  const [reminderThreshold, setReminderThreshold] = useState(settings?.reminder_threshold_km ?? DEFAULT_REMINDER_THRESHOLD_KM)
   const [profileName, setProfileName] = useState(user?.user_metadata?.full_name ?? '')
 
   const handleSaveSettings = async (e: FormEvent) => {
@@ -88,11 +79,8 @@ export function SettingsPage() {
     toast(t('Signed out'))
   }
 
-  const isDark = document.documentElement.classList.contains('dark')
-  const toggleTheme = () => {
-    document.documentElement.classList.toggle('dark')
-    localStorage.setItem('carlog.theme', isDark ? 'light' : 'dark')
-  }
+  const { theme, toggle } = useTheme()
+  const isDark = theme === 'dark'
 
   return (
     <>
@@ -106,7 +94,7 @@ export function SettingsPage() {
         <CardHeader
           title={t('Language')}
           subtitle={t('Choose the interface language')}
-          right={<Languages className="size-5 text-zinc-400" />}
+          right={<Languages className="size-5 text-faint" />}
         />
         <div className="grid grid-cols-2 gap-2">
           <Button
@@ -133,15 +121,15 @@ export function SettingsPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium text-zinc-900 dark:text-zinc-100">{t('Dark mode')}</p>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="font-medium text-ink">{t('Dark mode')}</p>
+              <p className="text-sm text-muted">
                 {t('Switch between light and dark theme')}
               </p>
             </div>
             <Button
               variant="outline"
               size="sm"
-              onClick={toggleTheme}
+              onClick={toggle}
               className="gap-2"
             >
               {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
@@ -149,7 +137,7 @@ export function SettingsPage() {
             </Button>
           </div>
 
-          <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4">
+          <div className="border-t border-hair pt-4">
             <Field label={t('Currency')}>
               <Select value={currency} onChange={(e) => setCurrency(e.target.value as CurrencyCode)}>
                 {CURRENCIES.map((c) => (
@@ -161,7 +149,7 @@ export function SettingsPage() {
             </Field>
           </div>
 
-          <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4">
+          <div className="border-t border-hair pt-4">
             <Field label={t('Distance Unit')}>
               <Select value={distanceUnit} onChange={(e) => setDistanceUnit(e.target.value as DistanceUnit)}>
                 <option value="km">{t('Kilometers (km)')}</option>
@@ -178,8 +166,8 @@ export function SettingsPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium text-zinc-900 dark:text-zinc-100">{t('In-app notifications')}</p>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="font-medium text-ink">{t('In-app notifications')}</p>
+              <p className="text-sm text-muted">
                 {t('Show maintenance reminders in the app')}
               </p>
             </div>
@@ -189,10 +177,10 @@ export function SettingsPage() {
             />
           </div>
 
-          <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4 flex items-center justify-between">
+          <div className="border-t border-hair pt-4 flex items-center justify-between">
             <div>
-              <p className="font-medium text-zinc-900 dark:text-zinc-100">{t('Browser notifications')}</p>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="font-medium text-ink">{t('Browser notifications')}</p>
+              <p className="text-sm text-muted">
                 {t('Request permission for system notifications')}
               </p>
             </div>
@@ -203,7 +191,7 @@ export function SettingsPage() {
             />
           </div>
 
-          <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4">
+          <div className="border-t border-hair pt-4">
             <Field label={t('Reminder Threshold (km)')}>
               <Input
                 type="number"
@@ -211,10 +199,10 @@ export function SettingsPage() {
                 max={5000}
                 step={100}
                 value={reminderThreshold}
-                onChange={(e) => setReminderThreshold(parseInt(e.target.value, 10) || 500)}
+                onChange={(e) => setReminderThreshold(parseInt(e.target.value, 10) || DEFAULT_REMINDER_THRESHOLD_KM)}
                 placeholder="500"
               />
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+              <p className="text-xs text-muted mt-1">
                 {t('Maintenance items within this many km of their due point will show as "Approaching"')}
               </p>
             </Field>
@@ -233,11 +221,11 @@ export function SettingsPage() {
               placeholder={t('Your name')}
             />
           </Field>
-          <div className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+          <div className="flex items-center gap-2 text-sm text-muted">
             <User className="size-4" />
             <span>{t('Email')}: {user?.email ?? t('Not available')}</span>
           </div>
-          <div className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+          <div className="flex items-center gap-2 text-sm text-muted">
             <User className="size-4" />
             <span>{t('Member since')}: {user?.created_at ? formatDate(user.created_at.split('T')[0]) : '—'}</span>
           </div>
@@ -252,8 +240,8 @@ export function SettingsPage() {
         <CardHeader title={t('Data')} subtitle={t('Export all your data')} />
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <p className="font-medium text-zinc-900 dark:text-zinc-100">{t('Export everything')}</p>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="font-medium text-ink">{t('Export everything')}</p>
+            <p className="text-sm text-muted">
               {t('Download a ZIP with CSV files for all vehicles, fuel, maintenance, expenses, and income')}
             </p>
           </div>
@@ -264,16 +252,16 @@ export function SettingsPage() {
       </Card>
 
       {/* Danger Zone */}
-      <Card className="mt-4 border-rose-200 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-900/20">
+      <Card className="mt-4 border-neg bg-negSoft">
         <CardHeader
           title={t('Danger Zone')}
           subtitle={t('Irreversible actions')}
-          right={<AlertCircle className="size-5 text-rose-500" />}
+          right={<AlertCircle className="size-5 text-neg" />}
         />
         <div className="flex items-center justify-between">
           <div>
-            <p className="font-medium text-rose-700 dark:text-rose-300">{t('Sign out')}</p>
-            <p className="text-sm text-rose-600 dark:text-rose-400">
+            <p className="font-medium text-neg">{t('Sign out')}</p>
+            <p className="text-sm text-muted">
               {t("Sign out of your account. You'll need to sign in again to access your data.")}
             </p>
           </div>
@@ -283,7 +271,7 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      <div className="mt-6 text-center text-xs text-zinc-400 dark:text-zinc-500">
+      <div className="mt-6 text-center text-xs text-faint">
         <p>{t('Car Log — Cloud Edition')}</p>
         <p>{t('All data is stored securely in your Supabase project with Row Level Security.')}</p>
       </div>

@@ -20,9 +20,9 @@ const categoryToneMap: Record<ExpenseCategory, 'warn' | 'neg' | 'pos' | 'accent'
 
 // Progress bar color lookup - avoids nested ternary
 const getProgressBarColor = (overBudget: boolean, pct: number): string => {
-  if (overBudget) return 'bg-rose-500'
-  if (pct >= WARN_THRESHOLD) return 'bg-amber-500'
-  return 'bg-emerald-500'
+  if (overBudget) return 'bg-neg'
+  if (pct >= WARN_THRESHOLD) return 'bg-warn'
+  return 'bg-pos'
 }
 import { useData } from '../context/data'
 import { useI18n } from '../context/i18n'
@@ -353,7 +353,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         />
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
+      <div className="mt-4 flex items-center justify-between border-b border-hair pb-3">
         <Tabs
           tabs={[
             { key: 'records', label: `${t('Records')} (${records.length})` },
@@ -368,7 +368,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         if (loading) {
           return (
             <Card className="mt-4">
-              <div className="py-6 text-center text-sm text-zinc-500">{t('Loading expenses…')}</div>
+              <div className="py-6 text-center text-sm text-faint">{t('Loading expenses…')}</div>
             </Card>
           )
         }
@@ -392,7 +392,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             <Card className="mt-4 overflow-hidden p-0">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                  <thead className="border-b border-hair bg-surface2 text-xs font-semibold uppercase tracking-wider text-muted">
                     <tr>
                       <th className="px-4 py-3">{t('Date')}</th>
                       <th className="px-4 py-3">{t('Category')}</th>
@@ -402,28 +402,28 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                       <th className="px-4 py-3 text-right">{t('Actions')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-hair">
                     {recordsDesc.map((r) => (
                       <tr
                         key={r.id}
-                        className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors"
+                        className="hover:bg-surface2/50 transition-colors"
                       >
-                        <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                        <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
                           {formatDate(r.date)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-800 dark:text-zinc-200">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <Badge tone={categoryToneMap[r.category] ?? 'neutral'}>{expenseLabel(r.category)}</Badge>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-ink">
                           {formatCurrency(r.amount, currency)}
                         </td>
-                        <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 max-w-xs truncate">
+                        <td className="px-4 py-3 text-xs text-muted max-w-xs truncate">
                           {r.description || '—'}
                           {r.notes ? (
-                            <div className="text-[11px] text-zinc-400 italic truncate">{r.notes}</div>
+                            <div className="text-[11px] text-faint italic truncate">{r.notes}</div>
                           ) : null}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400">
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-muted">
                           {r.provider || '—'}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -434,7 +434,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                               onClick={() => openEdit(r)}
                               title={t('Edit record')}
                             >
-                              <Edit2 className="size-3.5 text-zinc-500" />
+                              <Edit2 className="size-3.5 text-faint" />
                             </Button>
                             <Button
                               variant="ghost"
@@ -442,7 +442,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                               onClick={() => setDeletingId(r.id)}
                               title={t('Delete record')}
                             >
-                              <Trash2 className="size-3.5 text-rose-500" />
+                              <Trash2 className="size-3.5 text-neg" />
                             </Button>
                           </div>
                         </td>
@@ -466,18 +466,18 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             const progressBarColor = getProgressBarColor(overBudget, pct)
 
             return (
-              <Card key={c.value} className={overBudget ? 'border-rose-300 dark:border-rose-800' : ''}>
+              <Card key={c.value} className={overBudget ? 'border-neg' : ''}>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
                   <div className="sm:col-span-4">
                     <div className="flex items-center gap-2">
-                      <div className="flex size-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">
+                      <div className="flex size-8 items-center justify-center rounded-lg bg-warnSoft text-warn">
                         <Wallet className="size-4" />
                       </div>
                       <div>
-                        <h3 className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
+                        <h3 className="font-semibold text-sm text-ink">
                           {expenseLabel(c.value)}
                         </h3>
-                        <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                        <div className="text-xs text-muted">
                           {t('Budget')}:{' '}
                           {budget > BUDGET_NOT_SET ? formatCurrency(budget, currency) : <span className="italic">{t('Not set')}</span>}
                         </div>
@@ -486,17 +486,17 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                   </div>
 
                   <div className="sm:col-span-4">
-                    <div className="w-full h-2 bg-zinc-200 rounded-full dark:bg-zinc-800 overflow-hidden">
+                    <div className="w-full h-2 bg-hair rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${progressBarColor}`}
                         style={{ width: `${Math.min(pct, MAX_PERCENT)}%` }}
                       />
                     </div>
                     <div className="mt-1 flex justify-between text-xs">
-                      <span className="text-zinc-600 dark:text-zinc-400">
+                      <span className="text-muted">
                         {t('Spent')}: {formatCurrency(spent, currency)}
                       </span>
-                      <span className={overBudget ? 'text-rose-600 font-semibold' : 'text-zinc-600'}>
+                      <span className={overBudget ? 'text-neg font-semibold' : 'text-muted'}>
                         {pct.toFixed(0)}% {t('used')}
                       </span>
                     </div>
@@ -504,11 +504,11 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
 
                   <div className="sm:col-span-2">
                     <div className="text-right text-sm">
-                      <div className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                      <div className="font-semibold tabular-nums text-ink">
                         {formatCurrency(remaining, currency)}
                       </div>
-                      <div className="text-xs text-zinc-500 dark:text-zinc-400">
-                        {overBudget ? <span className="text-rose-600">{t('Over budget')}</span> : t('Remaining')}
+                      <div className="text-xs text-muted">
+                        {overBudget ? <span className="text-neg">{t('Over budget')}</span> : t('Remaining')}
                       </div>
                     </div>
                   </div>

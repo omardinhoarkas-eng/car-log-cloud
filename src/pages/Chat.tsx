@@ -27,6 +27,12 @@ const fmt = (n: number, d = 1) => n.toFixed(d)
 const MAX_HISTORY = 12
 const REC_MIME = 'audio/webm'
 
+const SUGGESTIONS = [
+  'Am I making money this month?',
+  'What is my average cost per km?',
+  'When is my car due for service?',
+]
+
 function vehicleStatsLine(v: Vehicle, settings: UserSettings | null, s: StatsAccessors): string {
   const currency = settings?.currency ?? 'USD'
   const a = computeAggregates(s.fuelFor(v.id), s.serviceHistoryFor(v.id), s.expensesFor(v.id), s.incomeFor(v.id), STATS_PERIOD)
@@ -317,7 +323,7 @@ export function ChatPage() {
   return (
     <div className="flex min-h-[60vh] flex-col">
       <PageHeader
-        title={t('Chat')}
+        title={activeVehicle ? activeVehicle.name : t('Chat')}
         subtitle={key ? t('Text or voice — powered by Groq.') : t('Groq API key missing. Add VITE_GROQ_API_KEY to .env.local and restart the dev server.')}
       />
       {!key ? (
@@ -330,9 +336,23 @@ export function ChatPage() {
         <div className="flex flex-1 flex-col gap-3">
           <div className="flex min-h-40 flex-1 flex-col gap-3 overflow-y-auto rounded-xl border border-hair bg-surface p-4">
             {messages.length === 0 ? (
-              <p className="m-auto max-w-xs text-center text-xs text-muted">
-                {t('Ask about your car here — text or voice.')}
-              </p>
+              <div className="m-auto flex w-full flex-col gap-3">
+                <p className="max-w-xs text-center text-xs text-muted">
+                  {t('Ask about your car here — text or voice.')}
+                </p>
+                <div className="flex flex-col gap-2">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => void send(s)}
+                      className="rounded-pill border border-hair bg-surface px-3 py-2 text-left text-xs text-muted transition hover:text-accent"
+                    >
+                      {t(s)}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ) : (
               messages.map((m, i) => (
                 <div

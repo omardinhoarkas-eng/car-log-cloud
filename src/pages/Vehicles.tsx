@@ -22,17 +22,23 @@ import type { Vehicle } from '../lib/types'
 import { BRAND_NAMES, OTHER_BRAND, findBrand, isKnownBrand, modelsForBrand } from '../lib/carCatalog'
 import { useI18n } from '../context/i18n'
 
+const DEFAULT_BRAND_LOGO_SIZE = 28
+const INITIALS_LEN = 2
+const INITIALS_FONT_RATIO = 0.42
+
 /** Colored badge with brand initials, doubling as the brand "logo". */
-export function BrandLogo({ make, size = 28 }: { make: string; size?: number }) {
+export function BrandLogo({ make, size = DEFAULT_BRAND_LOGO_SIZE }: { make: string; size?: number }) {
   const brand = findBrand(make)
-  const initials =
-    brand?.logo ?? (make.trim() ? make.trim().replace(/\s+/g, ' ').slice(0, 2).toUpperCase() : '?')
+  const cleaned = make.trim()
+  // Collapses whitespace runs to one space: matches "bmw  x3", rejects "bmw" — https://regex101.com/r/kKx000
+  const collapsed = cleaned ? cleaned.replace(/\s+/g, ' ') : ''
+  const initials = brand?.logo ?? (collapsed ? collapsed.slice(0, INITIALS_LEN).toUpperCase() : '?')
   const color = brand?.color ?? '#71717a'
   return (
     <span
       aria-hidden
       className="inline-flex shrink-0 items-center justify-center rounded-md font-bold text-white shadow-sm ring-1 ring-black/10 dark:ring-white/10"
-      style={{ width: size, height: size, backgroundColor: color, fontSize: size * 0.42 }}
+      style={{ width: size, height: size, backgroundColor: color, fontSize: size * INITIALS_FONT_RATIO }}
     >
       {initials}
     </span>
@@ -204,9 +210,11 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
 
       {loading ? (
         <Card className="mt-4">
-          <div className="py-6 text-center text-sm text-zinc-500">{t('Loading vehicles…')}</div>
+          <div className="py-6 text-center text-sm text-faint">{t('Loading vehicles…')}</div>
         </Card>
-      ) : vehicles.length === 0 ? (
+      ) : (
+        <>
+          {vehicles.length === 0 ? (
         <EmptyState
           className="mt-4"
           icon={Car}
@@ -224,12 +232,12 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
             <Card
               key={v.id}
               className={`relative flex flex-col ${
-                activeVehicle?.id === v.id ? 'ring-2 ring-indigo-500 dark:ring-indigo-400' : ''
+                activeVehicle?.id === v.id ? 'ring-2 ring-accent' : ''
               }`}
             >
               {activeVehicle?.id === v.id && (
                 <Badge
-                  tone="neutral"
+                  tone="accent"
                   className="absolute -top-2 -right-2 z-10 text-xs"
                 >
                   {t('Active')}
@@ -262,7 +270,7 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
                       onClick={() => openEdit(v)}
                       title={t('Edit vehicle')}
                     >
-                      <Edit2 className="size-3.5 text-zinc-500" />
+                      <Edit2 className="size-3.5 text-faint" />
                     </Button>
                     <Button
                       variant="ghost"
@@ -270,37 +278,37 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
                       onClick={() => setDeletingId(v.id)}
                       title={t('Delete vehicle')}
                     >
-                      <Trash2 className="size-3.5 text-rose-500" />
+                      <Trash2 className="size-3.5 text-neg" />
                     </Button>
                   </div>
                 }
               />
               <div className="flex-1 space-y-2 text-sm px-4 pb-4">
-                <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
-                  <span className="font-medium text-zinc-900 dark:text-zinc-100 w-24">{t('Make')}</span>
+                <div className="flex items-center gap-2 text-muted">
+                  <span className="font-medium text-ink w-24">{t('Make')}</span>
                   <span>{v.make}</span>
                 </div>
-                <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
-                  <span className="font-medium text-zinc-900 dark:text-zinc-100 w-24">{t('Model')}</span>
+                <div className="flex items-center gap-2 text-muted">
+                  <span className="font-medium text-ink w-24">{t('Model')}</span>
                   <span>{v.model}</span>
                 </div>
                 {v.year && (
-                  <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
-                    <span className="font-medium text-zinc-900 dark:text-zinc-100 w-24">{t('Year')}</span>
+                  <div className="flex items-center gap-2 text-muted">
+                    <span className="font-medium text-ink w-24">{t('Year')}</span>
                     <span>{v.year}</span>
                   </div>
                 )}
-                <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
-                  <span className="font-medium text-zinc-900 dark:text-zinc-100 w-24">{t('Color')}</span>
+                <div className="flex items-center gap-2 text-muted">
+                  <span className="font-medium text-ink w-24">{t('Color')}</span>
                   <span>{v.color}</span>
                 </div>
-                <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
-                  <span className="font-medium text-zinc-900 dark:text-zinc-100 w-24">{t('Odometer')}</span>
+                <div className="flex items-center gap-2 text-muted">
+                  <span className="font-medium text-ink w-24">{t('Odometer')}</span>
                   <span className="font-medium tabular-nums">{v.current_odometer.toLocaleString()} km</span>
                 </div>
                 {v.purchase_price > 0 && (
-                  <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
-                    <span className="font-medium text-zinc-900 dark:text-zinc-100 w-24">{t('Purchase')}</span>
+                  <div className="flex items-center gap-2 text-muted">
+                    <span className="font-medium text-ink w-24">{t('Purchase')}</span>
                     <span>{formatCurrency(v.purchase_price, 'EGP')}</span>
                   </div>
                 )}
@@ -308,6 +316,8 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
             </Card>
           ))}
         </div>
+      )}
+        </>
       )}
 
       {/* Modal Add/Edit */}
@@ -508,7 +518,7 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
         body={
           <>
             <p className="mb-2">{t('Are you sure you want to delete this vehicle?')}</p>
-            <p className="text-sm text-amber-600 dark:text-amber-400">
+            <p className="text-sm text-warn">
               <strong>{t('Warning:')}</strong> {t('All fuel records, maintenance records, expenses, and income records for this vehicle will also be deleted. This action cannot be undone.')}
             </p>
           </>

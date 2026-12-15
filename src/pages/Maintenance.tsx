@@ -516,11 +516,11 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <div className="flex size-8 items-center justify-center rounded-lg bg-surfaceDark text-faint dark:bg-surfaceLight dark:text-faint">
+                        <div className="flex size-8 items-center justify-center rounded-lg bg-surface2 text-faint">
                           <Wrench className="size-4" />
                         </div>
                         <div>
-                          <h3 className="font-semibold text-sm text-text">
+                          <h3 className="font-semibold text-sm text-ink">
                             {maintenanceLabel(s.category)}
                           </h3>
                           <div className="text-xs text-faint">
@@ -536,12 +536,12 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
 
                     <div className="mt-3 space-y-1 text-xs text-faint">
                       <div>
-                        <span className="font-medium text-textSecondary">{t('Last serviced:')}</span>{' '}
+                        <span className="font-medium text-muted">{t('Last serviced:')}</span>{' '}
                         {s.last_service_odometer ? displayDistance(s.last_service_odometer, unit) : '—'}{' '}
                         {s.last_service_date ? `(${formatDate(s.last_service_date)})` : ''}
                       </div>
                       {s.enabled ? (
-                        <div className="font-medium text-text">
+                        <div className="font-medium text-ink">
                           <span className="text-faint font-normal">{t('Due:')}</span> {dueLabel}
                           {remainingKm !== null && remainingKm != null
                             ? (() => {
@@ -585,7 +585,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                         type="checkbox"
                         checked={s.enabled}
                         onChange={() => handleToggleSchedule(s)}
-                        className="size-3.5 rounded border-hair text-accent focus:ring-accent/30"
+                        className="size-3.5 rounded border-hair text-accent focus:ring-accent"
                       />
                       {t('Enabled')}
                     </label>
@@ -647,15 +647,15 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                   {historyDesc.map((r) => (
                     <tr
                       key={r.id}
-                      className="hover:bg-surfaceDark/50 dark:hover:bg-surfaceLight/50 transition-colors"
+                      className="hover:bg-surface2 transition-colors"
                     >
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-text">
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
                         {formatDate(r.date)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-textSecondary">
+                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
                         {displayDistance(r.odometer, unit)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-text">
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
                         <Badge tone="accent">{maintenanceLabel(r.category)}</Badge>
                       </td>
                       <td className="px-4 py-3 text-xs text-faint max-w-xs truncate">
@@ -664,7 +664,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                           <div className="text-[11px] text-faint italic truncate">{r.notes}</div>
                         ) : null}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-text">
+                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-ink">
                         {formatCurrency(r.cost, currency)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-faint">
@@ -878,12 +878,12 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
           </Field>
 
           {!editingRecord ? (
-            <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-zinc-700 dark:text-zinc-300 font-medium">
+            <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-muted font-medium">
               <input
                 type="checkbox"
                 checked={updateSchLastService}
                 onChange={(e) => setUpdateSchLastService(e.target.checked)}
-                className="size-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                className="size-4 rounded border-hair text-accent focus:ring-accent"
               />
               {t("Update matching schedule's last service odometer and date")}
             </label>
