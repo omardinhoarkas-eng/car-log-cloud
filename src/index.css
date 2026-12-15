@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- Design Token Vars (Precision Dark §5.1) ---------- */
+:root {
+  --bg: #0b0d11;
+  --surface: #0e1015;
+  --surface-2: #12151b;
+  --hair: #1e232b;
+  --text: #e7eaf0;
+  --muted: #8a92a3;
+  --faint: #565e6f;
+  --accent: #4f8df7;
+  --accent-soft: rgba(79, 141, 247, 0.15);
+  --pos: #3ecf8f;
+  --neg: #ff7a6b;
+  --warn: #f5b84e;
+}
+
+/* Light theme override (when .dark is off) */
+:root:not(.dark) {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f2f3f6;
+  --hair: #e6e8ee;
+  --text: #161a20;
+  --muted: #5c6472;
+  --faint: #9aa2b1;
+  --accent: #2f6fe6;
+  --accent-soft: rgba(47, 111, 230, 0.10);
+  --pos: #17a566;
+  --neg: #e2503f;
+  --warn: #c98a1a;
+}
+
+/* Print override: force white-on-black in dark mode */
+@media print {
+  :root {
+    --bg: #fff;
+    --text: #000;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background: #fff !important;
+    color: #18181b !important;
+  }
+  .card {
+    background: #fff !important;
+    border-color: #e4e4e7 !important;
+    box-shadow: none !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+}
+
+/* Reduced-motion gate */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
+}

@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Log — Design Directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&family=Inter+Tight:wght@300;400;500;600&family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  .intro { max-width: 1080px; margin: 48px auto 24px; padding: 0 24px; font-family: 'Inter', sans-serif; }
+  .intro h1 { font-size: 26px; font-weight: 600; color: #1a1d23; }
+  .intro p { color: #5a6070; margin-top: 8px; line-height: 1.6; font-size: 15px; }
+  .direction-label { max-width: 1080px; margin: 40px auto 14px; padding: 0 24px; font-family: 'Inter', sans-serif; display: flex; gap: 14px; align-items: baseline; }
+  .direction-label b { font-size: 17px; font-weight: 600; color: #1a1d23; }
+  .direction-label span { font-size: 14px; color: #5a6070; }
+  .frame { max-width: 1080px; margin: 0 auto 24px; padding: 0 24px; }
+
+  /* ============ DIRECTION A — PRECISION DARK ============ */
+  .a-app { background: #0b0d11; display: grid; grid-template-columns: 56px 1fr; min-height: 640px; font-family: 'Inter', sans-serif; color: #e8eaf0; border: 1px solid #232830; }
+  .a-rail { border-right: 1px solid #1e232b; display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; background: #0e1015; }
+  .a-rail .logo { width: 32px; height: 32px; border: 1px solid #2a303a; display: grid; place-items: center; font-family: 'Space Grotesk'; font-weight: 700; font-size: 15px; color: #f5f6f8; margin-bottom: 14px; }
+  .a-rail .ic { width: 34px; height: 34px; display: grid; place-items: center; color: #7b8394; font-size: 15px; position: relative; }
+  .a-rail .ic.on { color: #f2f3f6; background: #191e26; }
+  .a-rail .ic.on::before { content: ''; position: absolute; left: -11px; width: 3px; height: 14px; background: #4f8df7; }
+  .a-rail .spacer { flex: 1; }
+  .a-main { padding: 20px 28px 28px; }
+  .a-top { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+  .a-search { flex: 1; display: flex; align-items: center; gap: 10px; border: 1px solid #232830; background: #10131a; padding: 9px 14px; color: #6b7383; font-size: 13px; }
+  .a-search kbd { margin-left: auto; font-size: 11px; border: 1px solid #2a303a; padding: 2px 6px; color: #5a6172; font-family: 'Space Grotesk'; }
+  .a-chip { border: 1px solid #232830; padding: 8px 14px; font-size: 13px; color: #c4c9d4; background: #10131a; display: flex; gap: 8px; align-items: center; }
+  .a-chip .dot { width: 7px; height: 7px; background: #3ecf8f; border-radius: 50%; }
+  .a-kpis { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #1e232b; }
+  .a-kpi { padding: 16px 18px; border-right: 1px solid #1e232b; }
+  .a-kpi:last-child { border-right: 0; }
+  .a-kpi .lbl { font-size: 12px; color: #7b8394; }
+  .a-kpi .val { font-family: 'Space Grotesk'; font-size: 26px; font-weight: 500; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .a-kpi .val small { font-size: 13px; color: #7b8394; font-weight: 400; }
+  .a-kpi .delta { font-size: 12px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .a-kpi .delta.up-bad { color: #ff7a6b; } .a-kpi .delta.up-good { color: #3ecf8f; }
+  .a-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1px; background: #1e232b; border: 1px solid #1e232b; margin-top: 1px; }
+  .a-panel { background: #0e1015; padding: 18px 20px; }
+  .a-panel h3 { font-size: 13px; color: #9aa1b0; font-weight: 500; margin-bottom: 14px; }
+  .a-net { display: flex; align-items: baseline; gap: 12px; }
+  .a-net .num { font-family: 'Space Grotesk'; font-size: 40px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .a-badge { font-size: 11px; padding: 3px 9px; border: 1px solid #57313a; color: #ff7a6b; background: #241417; }
+  .a-spark { margin-top: 14px; }
+  .a-spark .cap { font-size: 12px; color: #6b7383; margin-top: 8px; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .a-eff { display: flex; align-items: flex-end; gap: 8px; }
+  .a-eff .big { font-family: 'Space Grotesk'; font-size: 34px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .a-eff .unit { font-size: 13px; color: #7b8394; padding-bottom: 5px; }
+  .a-service { border: 1px solid #1e232b; background: #0e1015; }
+  .a-service .row { display: flex; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid #1e232b; font-size: 13.5px; }
+  .a-service .row:last-child { border-bottom: 0; }
+  .a-service .row b { font-weight: 500; }
+  .pill { font-size: 11px; padding: 2px 9px; border-radius: 999px; }
+  .pill.over { background: #2a1519; color: #ff8d80; }
+  .pill.due { background: #2a2313; color: #f5b84e; }
+  .pill.ok { background: #14241c; color: #3ecf8f; }
+  .a-service .km { color: #6b7383; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+
+  /* ============ BROAD LEADERS / B ============ */
+  /* ============ DIRECTION B — LEDGER LIGHT ============ */
+  .b-app { background: #f4f5f7; border: 1px solid #e3e5ea; font-family: 'Inter', sans-serif; color: #1c2027; min-height: 640px; }
+  .b-top { display: flex; align-items: center; gap: 16px; padding: 18px 32px; background: #fff; border-bottom: 1px solid #e3e5ea; }
+  .b-word { font-family: 'Inter Tight'; font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
+  .b-veh { font-size: 13px; color: #5a6170; }
+  .b-per { margin-left: auto; font-size: 13px; border: 1px solid #d8dbe2; padding: 7px 12px; color: #3d4350; background: #fff; }
+  .b-bell { width: 34px; height: 34px; border: 1px solid #d8dbe2; display: grid; place-items: center; position: relative; background: #fff; }
+  .b-bell::after { content: ''; position: absolute; top: 7px; right: 8px; width: 6px; height: 6px; background: #b3372e; border-radius: 50%; }
+  .b-body { padding: 28px 32px 32px; }
+  .b-title { font-family: 'Inter Tight'; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .b-sub { font-size: 13px; color: #6a7180; margin-bottom: 26px; }
+  .b-ledger { display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border: 1px solid #e3e5ea; }
+  .b-lk { padding: 18px 20px; border-right: 1px solid #edeff3; }
+  .b-lk:last-child { border-right: 0; }
+  .b-lk .l { font-size: 12px; color: #7a8190; }
+  .b-lk .v { font-family: 'Inter Tight'; font-weight: 300; font-size: 34px; margin-top: 8px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .b-lk .v.red { color: #b3372e; }
+  .b-lk .d { font-size: 12px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .b-lk .d.down { color: #1a7f5a; } .b-lk .d.up { color: #b3372e; }
+  .b-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 26px; }
+  .b-statement h3, .b-right h3 { font-size: 13px; font-weight: 600; color: #3d4350; margin-bottom: 14px; }
+  .b-srow { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #edeff3; font-size: 14px; }
+  .b-srow .n { font-variant-numeric: tabular-nums; font-family: 'Inter Tight'; }
+  .b-srow .n.red { color: #b3372e; }
+  .b-srow.total { border-bottom: 2px solid #1c2027; padding-top: 11px; font-weight: 600; }
+  .b-srow.total .n { font-weight: 600; }
+  .b-srow .tag { font-size: 11px; color: #b3372e; margin-left: 8px; }
+  .b-eff { background: #fff; border: 1px solid #e3e5ea; padding: 16px 18px; margin-top: 18px; }
+  .b-eff .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .b-eff .head b { font-family: 'Inter Tight'; font-weight: 500; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .b-eff .head span { font-size: 12px; color: #7a8190; }
+  .b-svc { margin-top: 18px; }
+  .b-svcrow { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #edeff3; font-size: 13.5px; }
+  .b-svcrow:last-child { border-bottom: 0; }
+  .b-svcrow .s { color: #7a8190; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+  .b-svcrow .s.over { color: #b3372e; font-weight: 500; }
+  .b-svcrow .s.due { color: #9a6b1f; font-weight: 500; }
+
+  /* ============ DIRECTION C — COCKPIT ============ */
+  .c-app { background: #141518; min-height: 640px; font-family: 'Inter', sans-serif; color: #d8d9dd; border: 1px solid #26272c; position: relative; overflow: hidden; }
+  .c-app::before { content: ''; position: absolute; inset: 0; background: radial-gradient(1200px 400px at 50% -100px, rgba(255,176,64,0.06), transparent); pointer-events: none; }
+  .c-top { display: flex; align-items: center; gap: 14px; padding: 16px 28px; border-bottom: 1px solid #26272c; position: relative; }
+  .c-word { font-family: 'Chakra Petch'; font-weight: 700; font-size: 17px; color: #f2f2f4; letter-spacing: 0.04em; }
+  .c-word em { color: #ffb040; font-style: normal; }
+  .c-veh { font-family: 'IBM Plex Mono'; font-size: 12.5px; color: #8b8c94; }
+  .c-status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-family: 'IBM Plex Mono'; font-size: 12px; color: #ffb040; }
+  .c-status .dot { width: 8px; height: 8px; background: #ffb040; border-radius: 50%; box-shadow: 0 0 10px rgba(255,176,64,0.7); }
+  .c-hero { display: grid; grid-template-columns: 300px 1fr; gap: 22px; padding: 26px 28px 8px; position: relative; }
+  .c-gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .c-gauge { background: #1b1c20; border: 1px solid #2a2b31; padding: 14px; text-align: center; }
+  .c-gauge .t { font-family: 'Chakra Petch'; font-size: 11px; font-weight: 600; color: #8b8c94; letter-spacing: 0.08em; }
+  .c-gauge svg { margin: 8px auto 4px; display: block; }
+  .c-gauge .v { font-family: 'IBM Plex Mono'; font-size: 20px; font-weight: 600; color: #f2f2f4; }
+  .c-gauge .u { font-family: 'IBM Plex Mono'; font-size: 10.5px; color: #77787f; }
+  .c-readout { background: #101114; border: 1px solid #2a2b31; padding: 14px 16px; font-family: 'IBM Plex Mono'; font-size: 13px; display: grid; gap: 10px; align-content: center; }
+  .c-readout .r { display: flex; justify-content: space-between; }
+  .c-readout .k { color: #77787f; }
+  .c-readout .v { color: #f2f2f4; }
+  .c-readout .v.amber { color: #ffb040; }
+  .c-readout .v.red { color: #ff6b5e; }
+  .c-rows { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; padding: 14px 28px 28px; position: relative; }
+  .c-panel { background: #1b1c20; border: 1px solid #2a2b31; padding: 16px; }
+  .c-panel h3 { font-family: 'Chakra Petch'; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: #8b8c94; margin-bottom: 14px; }
+  .c-bar { display: flex; align-items: flex-end; gap: 8px; height: 90px; }
+  .c-bar .b { flex: 1; background: #3a3b42; position: relative; }
+  .c-bar .b.hi { background: #ffb040; }
+  .c-bar .b::after { content: attr(data-v); position: absolute; top: -16px; left: 0; right: 0; text-align: center; font-family: 'IBM Plex Mono'; font-size: 9.5px; color: #77787f; }
+  .c-x { display: flex; gap: 8px; margin-top: 10px; }
+  .c-x span { flex: 1; text-align: center; font-family: 'IBM Plex Mono'; font-size: 9.5px; color: #5c5d64; }
+  .c-svc { display: grid; gap: 10px; }
+  .c-svcrow { border: 1px solid #2a2b31; padding: 11px 13px; display: flex; align-items: center; gap: 12px; background: #17181c; }
+  .c-svcrow.hot { border-color: rgba(255,176,64,0.5); }
+  .c-svcrow .nm { font-size: 13.5px; color: #d8d9dd; flex: 1; }
+  .c-svcrow .km { font-family: 'IBM Plex Mono'; font-size: 12px; }
+  .c-svcrow.hot .km { color: #ffb040; }
+  .c-svcrow .km.over { color: #ff6b5e; }
+</style>
+</head>
+<body style="background:#fff">
+
+<div class="intro">
+  <h1>Car Log — three directions, one dashboard</h1>
+  <p>Same data, same layout logic (KPI row, P&amp;L, efficiency, service list) — three distinct visual languages. Numbers are placeholders standing in for your records. Open this file in a browser and tell me which direction to build the full system on.</p>
+</div>
+
+<!-- ================= DIRECTION A ================= -->
+<div class="direction-label"><b>Direction A — Precision Dark</b><span>graphite surfaces, hairline borders, tabular Space Grotesk numbers, flat depth (no soft shadows)</span></div>
+<div class="frame"><div class="a-app">
+  <div class="a-rail">
+    <div class="logo">CL</div>
+    <div class="ic on">◧</div>
+    <div class="ic">⛽</div>
+    <div class="ic">🔧</div>
+    <div class="ic">▦</div>
+    <div class="ic">📈</div>
+    <div class="ic">🚗</div>
+    <div class="spacer"></div>
+    <div class="ic">⚙</div>
+  </div>
+  <div class="a-main">
+    <div class="a-top">
+      <div class="a-search">⌕&nbsp; Search records, vehicles, amounts…<kbd>⌘K</kbd></div>
+      <div class="a-chip"><span class="dot"></span>Tahoe 2019 ▾</div>
+    </div>
+
+    <div class="a-kpis">
+      <div class="a-kpi"><div class="lbl">Distance · 3 months</div><div class="val">4,180 <small>km</small></div><div class="delta up-good">▲ 12% vs prev</div></div>
+      <div class="a-kpi"><div class="lbl">Fuel spend</div><div class="val">1,240 <small>EGP</small></div><div class="delta up-bad">▲ 8% vs prev</div></div>
+      <div class="a-kpi"><div class="lbl">Maintenance</div><div class="val">350 <small>EGP</small></div><div class="delta up-good">▼ 42% vs prev</div></div>
+      <div class="a-kpi"><div class="lbl">Net result</div><div class="val" style="color:#ff7a6b">−1,590 <small>EGP</small></div><div class="delta up-bad">in the red</div></div>
+    </div>
+
+    <div class="a-grid">
+      <div class="a-panel">
+        <h3>Cashflow · last 3 months</h3>
+        <div class="a-net"><span class="num" style="color:#ff7a6b">−1,590 EGP</span><span class="a-badge">In the red</span></div>
+        <div class="a-spark">
+          <svg width="100%" height="46" viewBox="0 0 300 46" preserveAspectRatio="none">
+            <polyline points="0,38 50,30 100,34 150,16 200,40 250,36 300,33" fill="none" stroke="#4f8df7" stroke-width="2"/>
+            <polyline points="0,38 50,30 100,34 150,16 200,40 250,36 300,33" fill="none" stroke="none"/>
+          </svg>
+          <div class="cap"><span>Fuel L/100km</span><span>10.4 · 10.1 · 9.9 · 10.6 · 9.7 · 9.8</span></div>
+        </div>
+      </div>
+      <div class="a-panel">
+        <h3>Efficiency</h3>
+        <div class="a-eff"><span class="big">9.8</span><span class="unit">L/100km avg</span></div>
+        <div class="delta up-good" style="font-size:12px;margin-top:6px">▼ 0.3 L vs previous period</div>
+        <div style="margin-top:16px;font-size:13px;color:#9aa1b0">Cost per km</div>
+        <div class="a-eff" style="margin-top:4px"><span class="big" style="font-size:24px">0.38</span><span class="unit">EGP/km</span></div>
+      </div>
+    </div>
+
+    <div class="a-service" style="margin-top:26px">
+      <div style="padding:12px 20px 8px;font-size:13px;color:#9aa1b0">Service</div>
+      <div class="row"><span style="display:flex;align-items:center;gap:10px"><b>Timing belt inspection</b></span><span class="km">−180 km</span><span class="pill over">overdue</span></div>
+      <div class="row"><span style="display:flex;align-items:center;gap:10px"><b>Oil change &amp; filter</b></span><span class="km">due in 120 km</span><span class="pill due">due soon</span></div>
+      <div class="row"><span style="display:flex;align-items:center;gap:10px"><b>Tire rotation</b></span><span class="km">due in 1,400 km</span><span class="pill ok">on schedule</span></div>
+    </div>
+  </div>
+</div></div>
+
+<!-- ================= DIRECTION B ================= -->
+<div class="direction-label"><b>Direction B — Ledger Light</b><span>cool paper, no card boxes: numbers on ruled lines, thin Inter Tight, prussian blue reserved for actions</span></div>
+<div class="frame"><div class="b-app">
+  <div class="b-top">
+    <span class="b-word">Car Log</span>
+    <span class="b-veh">Tahoe 2019 · 84,320 km</span>
+    <span class="b-per">Last 3 months ▾</span>
+    <span class="b-bell">🔔</span>
+  </div>
+  <div class="b-body">
+    <div class="b-title">Tahoe 2019 — period summary</div>
+    <div class="b-sub">Jan – Mar · 4,180 km driven · 2 of 3 service items on schedule</div>
+
+    <div class="b-ledger">
+      <div class="b-lk"><div class="l">Distance</div><div class="v">4,180 km</div><div class="d down">▲ 12% vs prev</div></div>
+      <div class="b-lk"><div class="l">Fuel spend</div><div class="v">1,240 EGP</div><div class="d up">▲ 8% vs prev</div></div>
+      <div class="b-lk"><div class="l">Maintenance</div><div class="v">350 EGP</div><div class="d down">▼ 42% vs prev</div></div>
+      <div class="b-lk"><div class="l">Cost per km</div><div class="v">0.38 EGP</div><div class="d down">▼ 5% vs prev</div></div>
+      <div class="b-lk"><div class="l">Net result</div><div class="v red">−1,590 EGP</div><div class="d up">in the red</div></div>
+    </div>
+
+    <div class="b-cols">
+      <div class="b-statement">
+        <h3>Statement of the period</h3>
+        <div class="b-srow"><span>Income</span><span class="n">0 EGP</span></div>
+        <div class="b-srow"><span>Fuel</span><span class="n">−1,240 EGP</span></div>
+        <div class="b-srow"><span>Maintenance</span><span class="n">−350 EGP</span></div>
+        <div class="b-srow"><span>Other expenses</span><span class="n">0 EGP</span></div>
+        <div class="b-srow total"><span>Net result<span class="tag">in the red</span></span><span class="n red">−1,590 EGP</span></div>
+
+        <div class="b-eff">
+          <div class="head"><b>9.8 L/100km</b><span>▼ 0.3 vs previous period — improving</span></div>
+          <svg width="100%" height="64" viewBox="0 0 400 64" preserveAspectRatio="none">
+            <polyline points="0,50 66,38 133,44 200,20 266,54 333,32 400,40" fill="none" stroke="#00538f" stroke-width="2"/>
+            <line x1="0" y1="24" x2="400" y2="24" stroke="#b3372e" stroke-width="1" stroke-dasharray="4 4" opacity="0.6"/>
+          </svg>
+          <div style="font-size:11px;color:#7a8190;margin-top:6px">10 L/100km target (dashed) · full-tank averages</div>
+        </div>
+      </div>
+      <div class="b-right">
+        <h3>Service schedule</h3>
+        <div class="b-svc">
+          <div class="b-svcrow"><span>Timing belt inspection</span><span class="s over">overdue by 180 km</span></div>
+          <div class="b-svcrow"><span>Oil change &amp; filter</span><span class="s due">due in 120 km</span></div>
+          <div class="b-svcrow"><span>Tire rotation</span><span class="s">due in 1,400 km</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- ================= DIRECTION C ================= -->
+<div class="direction-label"><b>Direction C — Cockpit</b><span>graphite + amber, gauge and trip-computer motifs, Chakra Petch + IBM Plex Mono</span></div>
+<div class="frame"><div class="c-app">
+  <div class="c-top">
+    <span class="c-word">CAR<em>LOG</em></span>
+    <span class="c-veh">TAHOE · 2019 · ODO 84320</span>
+    <span class="c-status"><span class="dot"></span>SERVICE DUE · 120 KM</span>
+  </div>
+  <div class="c-hero">
+    <div class="c-gauges">
+      <div class="c-gauge">
+        <div class="t">NEXT SERVICE</div>
+        <svg width="120" height="70" viewBox="0 0 120 70">
+          <path d="M10,65 A50,50 0 0 1 110,65" fill="none" stroke="#2a2b31" stroke-width="8"/>
+          <path d="M10,65 A50,50 0 0 1 44,20.8" fill="none" stroke="#ffb040" stroke-width="8" stroke-linecap="round"/>
+        </svg>
+        <div class="v">120</div><div class="u">KM TO DUE</div>
+      </div>
+      <div class="c-gauge">
+        <div class="t">FUEL EFFICIENCY</div>
+        <svg width="120" height="70" viewBox="0 0 120 70">
+          <path d="M10,65 A50,50 0 0 1 110,65" fill="none" stroke="#2a2b31" stroke-width="8"/>
+          <path d="M10,65 A50,50 0 0 1 74,15.2" fill="none" stroke="#3ecf8f" stroke-width="8" stroke-linecap="round"/>
+        </svg>
+        <div class="v">9.8</div><div class="u">L/100KM · GOOD</div>
+      </div>
+      <div class="c-gauge">
+        <div class="t">COST / KM</div>
+        <svg width="120" height="70" viewBox="0 0 120 70">
+          <path d="M10,65 A50,50 0 0 1 110,65" fill="none" stroke="#2a2b31" stroke-width="8"/>
+          <path d="M10,65 A50,50 0 0 1 62,15.9" fill="none" stroke="#f2f2f4" stroke-width="8" stroke-linecap="round"/>
+        </svg>
+        <div class="v">0.38</div><div class="u">EGP/KM</div>
+      </div>
+      <div class="c-gauge">
+        <div class="t">PERIOD NET</div>
+        <svg width="120" height="70" viewBox="0 0 120 70">
+          <path d="M10,65 A50,50 0 0 1 110,65" fill="none" stroke="#2a2b31" stroke-width="8"/>
+          <path d="M10,65 A50,50 0 0 1 25,35" fill="none" stroke="#ff6b5e" stroke-width="8" stroke-linecap="round"/>
+        </svg>
+        <div class="v">−1590</div><div class="u">EGP · IN THE RED</div>
+      </div>
+    </div>
+    <div class="c-readout">
+      <div class="r"><span class="k">DISTANCE (3M)</span><span class="v">4 180 KM</span></div>
+      <span class="k" style="color:#3a3b42">──────────────</span>
+      <div class="r"><span class="k">FUEL SPEND</span><span class="v amber">1 240 EGP</span></div>
+      <div class="r"><span class="k">MAINTENANCE</span><span class="v">350 EGP</span></div>
+      <div class="r"><span class="k">INCOME</span><span class="v">0 EGP</span></div>
+      <span class="k" style="color:#3a3b42">──────────────</span>
+      <div class="r"><span class="k">EFFICIENCY</span><span class="v amber">9.8 L/100KM ▼0.3</span></div>
+    </div>
+  </div>
+  <div class="c-rows">
+    <div class="c-panel">
+      <h3>FUEL EFFICIENCY · RECENT FILLS</h3>
+      <div class="c-bar">
+        <div class="b" style="height:70%" data-v="10.4"></div>
+        <div class="b" style="height:64%" data-v="10.1"></div>
+        <div class="b" style="height:58%" data-v="9.9"></div>
+        <div class="b hi" style="height:76%" data-v="10.6"></div>
+        <div class="b" style="height:52%" data-v="9.7"></div>
+        <div class="b" style="height:55%" data-v="9.8"></div>
+      </div>
+      <div class="c-x"><span>JAN</span><span>FEB</span><span>MAR</span></div>
+    </div>
+    <div class="c-panel">
+      <h3>SERVICE QUEUE</h3>
+      <div class="c-svc">
+        <div class="c-svcrow hot"><span class="nm">TIMING BELT</span><span class="km over">OVERDUE · 180 KM</span></div>
+        <div class="c-svcrow hot"><span class="nm">OIL CHANGE + FILTER</span><span class="km">DUE · 120 KM</span></div>
+        <div class="c-svcrow"><span class="nm">TIRE ROTATION</span><span class="km">1 400 KM</span></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+</body>
+</html>

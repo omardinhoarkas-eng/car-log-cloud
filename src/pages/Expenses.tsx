@@ -1,0 +1,596 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import { AlertTriangle, Car, CreditCard, Plus, Trash2, Edit2, Wallet } from 'lucide-react'
+import { useData } from '../context/data'
+import { useI18n } from '../context/i18n'
+import { useToast } from '../components/ui'
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ExportButtons,
+  Field,
+  Input,
+  Kpi,
+  Modal,
+  PageHeader,
+  Select,
+  Textarea,
+  Tabs,
+} from '../components/ui'
+import { EXPENSE_CATEGORIES, expenseLabel } from '../lib/catalog'
+import { downloadCsv, downloadXlsx } from '../lib/exporters'
+import { displayDistance, formatDate, formatCurrency, formatNumber, todayISO, unitLabel } from '../lib/format'
+import type { ExpenseCategory, ExpenseRecord } from '../lib/types'
+
+type SubTab = 'records' | 'budgets'
+
+export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
+  const {
+    activeVehicle,
+    settings,
+    loading,
+    expensesFor,
+    budgets,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    setBudget,
+  } = useData()
+  const { toast } = useToast()
+  const { t } = useI18n()
+
+  const currency = settings?.currency ?? 'EGP'
+  const unit = settings?.distance_unit ?? 'km'
+
+  const [tab, setTab] = useState<SubTab>('records')
+
+  // Modals state
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editingRecord, setEditingRecord] = useState<ExpenseRecord | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  // Form state
+  const [date, setDate] = useState(todayISO())
+  const [category, setCategory] = useState<ExpenseCategory>('repairs')
+  const [amount, setAmount] = useState('')
+  const [description, setDescription] = useState('')
+  const [provider, setProvider] = useState('')
+  const [notes, setNotes] = useState('')
+
+  const vehicleId = activeVehicle?.id ?? ''
+  const records = useMemo(() => expensesFor(vehicleId), [expensesFor, vehicleId])
+
+  const recordsDesc = useMemo(() => {
+    return records.slice().sort((a, b) => {
+      const dateA = a.date ?? ''
+      const dateB = b.date ?? ''
+      return dateB.localeCompare(dateA)
+    })
+  }, [records])
+
+  // Budget state - derive map from context `budgets` array
+  const budgetsMap = useMemo(() => {
+    const map = Object.fromEntries(
+      EXPENSE_CATEGORIES.map((c) => [c.value, 0])
+    ) as Record<ExpenseCategory, number>
+    if (budgets) {
+      for (const b of budgets) {
+        map[b.category] = Number(b.amount)
+      }
+    }
+    return map
+  }, [budgets])
+
+  const [localBudgets, setLocalBudgets] = useState<Record<ExpenseCategory, number>>(
+    Object.fromEntries(
+      EXPENSE_CATEGORIES.map((c) => [c.value, 0])
+    ) as Record<ExpenseCategory, number>
+  )
+
+  useMemo(() => {
+    setLocalBudgets(budgetsMap)
+  }, [budgetsMap])
+
+  const totals = useMemo(() => {
+    const byCat: Record<ExpenseCategory, number> = Object.fromEntries(
+      EXPENSE_CATEGORIES.map((c) => [c.value, 0])
+    ) as Record<ExpenseCategory, number>
+    let total = 0
+    for (const r of records) {
+      byCat[r.category] = (byCat[r.category] ?? 0) + Number(r.amount)
+      total += Number(r.amount)
+    }
+    return { total, byCat }
+  }, [records])
+
+  const openAdd = () => {
+    setEditingRecord(null)
+    setDate(todayISO())
+    setCategory('repairs')
+    setAmount('')
+    setDescription('')
+    setProvider('')
+    setNotes('')
+    setModalOpen(true)
+  }
+
+  const openEdit = (r: ExpenseRecord) => {
+    setEditingRecord(r)
+    setDate(r.date)
+    setCategory(r.category)
+    setAmount(String(r.amount))
+    setDescription(r.description || '')
+    setProvider(r.provider || '')
+    setNotes(r.notes || '')
+    setModalOpen(true)
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!activeVehicle) return
+    setBusy(true)
+
+    const payload = {
+      vehicle_id: activeVehicle.id,
+      date,
+      category,
+      amount: parseFloat(amount) || 0,
+      description: description.trim() || '',
+      provider: provider.trim() || '',
+      notes: notes.trim() || '',
+    }
+
+    let res
+    if (editingRecord) {
+      res = await updateExpense(editingRecord.id, payload)
+    } else {
+      res = await addExpense(payload)
+    }
+
+    setBusy(false)
+    if (res.ok) {
+      toast(editingRecord ? t('Expense updated') : t('Expense added'))
+      setModalOpen(false)
+    } else {
+      toast(res.error, 'error')
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!deletingId) return
+    setBusy(true)
+    const res = await deleteExpense(deletingId)
+    setBusy(false)
+    if (res.ok) {
+      toast(t('Expense deleted'))
+      setDeletingId(null)
+    } else {
+      toast(res.error, 'error')
+    }
+  }
+
+  const handleBudgetChange = async (cat: ExpenseCategory, val: string) => {
+    const amount = parseFloat(val) || 0
+    setLocalBudgets((prev) => ({ ...prev, [cat]: amount }))
+    const res = await setBudget(cat, amount)
+    if (!res.ok) {
+      toast(res.error, 'error')
+      // Revert on error
+      setLocalBudgets((prev) => ({ ...prev, [cat]: budgetsMap[cat] ?? 0 }))
+    } else {
+      toast(`${t('Budget')} for ${expenseLabel(cat)} ${t('updated')}`, 'success')
+    }
+  }
+
+  const exportSpec = useMemo(() => {
+    return {
+      entity: t('Expense Records'),
+      headers: [
+        t('Date'),
+        t('Category'),
+        `Amount (${currency})`,
+        t('Description'),
+        t('Provider'),
+        t('Notes'),
+      ],
+      rows: recordsDesc.map((r) => [
+        r.date,
+        expenseLabel(r.category),
+        r.amount,
+        r.description || '',
+        r.provider || '',
+        r.notes || '',
+      ]),
+    }
+  }, [recordsDesc, currency])
+
+  const budgetExportSpec = useMemo(() => {
+    return {
+      entity: t('Expense Budgets'),
+      headers: [t('Category'), `Budget (${currency})`, `Spent (${currency})`, `Remaining (${currency})`, `Usage %`],
+      rows: EXPENSE_CATEGORIES.map((c) => {
+        const budget = localBudgets[c.value] ?? 0
+        const spent = totals.byCat[c.value] ?? 0
+        const remaining = budget - spent
+        const pct = budget > 0 ? ((spent / budget) * 100).toFixed(1) : '0'
+        return [expenseLabel(c.value), budget, spent, remaining, pct + '%']
+      }),
+    }
+  }, [localBudgets, totals.byCat, currency])
+
+  if (!activeVehicle) {
+    return (
+      <>
+        <PageHeader title={t('Expenses')} subtitle={t('Track spending and set per-category budgets')} />
+        <EmptyState
+          icon={Car}
+          title={t('No vehicle selected')}
+          description={t('Add or select a vehicle to manage expenses and budgets.')}
+          action={
+            <Button onClick={onGoToVehicle}>
+              <Plus className="size-4" /> {t('Add your first vehicle')}
+            </Button>
+          }
+        />
+      </>
+    )
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={t('Expenses')}
+        subtitle={`Spending and budgets for ${activeVehicle.name}`}
+        actions={
+          <>
+            {tab === 'budgets' ? (
+              <ExportButtons
+                hasRows={EXPENSE_CATEGORIES.length > 0}
+                entity={t('Expense Budgets')}
+                onCsv={() => downloadCsv(budgetExportSpec)}
+                onXlsx={() => downloadXlsx(budgetExportSpec)}
+              />
+            ) : (
+              <ExportButtons
+                hasRows={records.length > 0}
+                entity={t('Expense Records')}
+                onCsv={() => downloadCsv(exportSpec)}
+                onXlsx={() => downloadXlsx(exportSpec)}
+              />
+            )}
+            {tab === 'records' && (
+              <Button onClick={openAdd}>
+                <Plus className="size-4" /> {t('Add Expense')}
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi
+          label={t('Total expenses')}
+          value={formatCurrency(totals.total, currency)}
+          sub={`${records.length} records`}
+          icon={Wallet}
+          tone="red"
+        />
+        <Kpi
+          label={t('Total budgeted')}
+          value={
+            formatCurrency(
+              EXPENSE_CATEGORIES.reduce((s, c) => s + (localBudgets[c.value] ?? 0), 0),
+              currency
+            )
+          }
+          sub={t('Sum of all category budgets')}
+          icon={Wallet}
+          tone="neutral"
+        />
+        <Kpi
+          label={t('Budget utilization')}
+          value={
+            EXPENSE_CATEGORIES.some((c) => (localBudgets[c.value] ?? 0) > 0)
+              ? formatNumber(
+                  (EXPENSE_CATEGORIES.reduce((s, c) => s + (totals.byCat[c.value] ?? 0), 0) /
+                    EXPENSE_CATEGORIES.reduce((s, c) => s + (localBudgets[c.value] ?? 0), 0)) *
+                    100
+                ) + '%'
+              : '—'
+          }
+          sub={t('Spent / Budgeted')}
+          icon={Wallet}
+          tone="amber"
+        />
+        <Kpi
+          label={t('Top category')}
+          value={
+            totals.total > 0
+              ? expenseLabel(
+                  EXPENSE_CATEGORIES.reduce((a, b) =>
+                    (totals.byCat[a.value] ?? 0) > (totals.byCat[b.value] ?? 0) ? a : b
+                  ).value
+                )
+              : '—'
+          }
+          sub={
+            totals.total > 0
+              ? formatCurrency(
+                  Math.max(...EXPENSE_CATEGORIES.map((c) => totals.byCat[c.value] ?? 0)),
+                  currency
+                )
+              : t('No expenses yet')
+          }
+          icon={Wallet}
+          tone="blue"
+        />
+      </div>
+
+      <div className="mt-4 flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
+        <Tabs
+          tabs={[
+            { key: 'records', label: `${t('Records')} (${records.length})` },
+            { key: 'budgets', label: `${t('Budgets')} (${EXPENSE_CATEGORIES.length})` },
+          ]}
+          value={tab}
+          onChange={(k) => setTab(k as SubTab)}
+        />
+      </div>
+
+      {loading ? (
+        <Card className="mt-4">
+          <div className="py-6 text-center text-sm text-zinc-500">{t('Loading expenses…')}</div>
+        </Card>
+      ) : tab === 'records' ? (
+        records.length === 0 ? (
+          <EmptyState
+            className="mt-4"
+            icon={CreditCard}
+            title={t('No expenses logged yet')}
+            description={t('Track repairs, insurance, parking, washing and other costs.')}
+            action={
+              <Button onClick={openAdd}>
+                <Plus className="size-4" /> {t('Log first expense')}
+              </Button>
+            }
+          />
+        ) : (
+          <Card className="mt-4 overflow-hidden p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                  <tr>
+                    <th className="px-4 py-3">{t('Date')}</th>
+                    <th className="px-4 py-3">{t('Category')}</th>
+                    <th className="px-4 py-3">{t('Amount')}</th>
+                    <th className="px-4 py-3">{t('Description')}</th>
+                    <th className="px-4 py-3">{t('Provider')}</th>
+                    <th className="px-4 py-3 text-right">{t('Actions')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                  {recordsDesc.map((r) => (
+                    <tr
+                      key={r.id}
+                      className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors"
+                    >
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                        {formatDate(r.date)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-800 dark:text-zinc-200">
+                        <Badge tone="amber">{expenseLabel(r.category)}</Badge>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                        {formatCurrency(r.amount, currency)}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 max-w-xs truncate">
+                        {r.description || '—'}
+                        {r.notes ? (
+                          <div className="text-[11px] text-zinc-400 italic truncate">{r.notes}</div>
+                        ) : null}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400">
+                        {r.provider || '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openEdit(r)}
+                            title={t('Edit record')}
+                          >
+                            <Edit2 className="size-3.5 text-zinc-500" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeletingId(r.id)}
+                            title={t('Delete record')}
+                          >
+                            <Trash2 className="size-3.5 text-rose-500" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )
+      ) : (
+        <div className="mt-4 space-y-3">
+          {EXPENSE_CATEGORIES.map((c) => {
+            const budget = localBudgets[c.value] ?? 0
+            const spent = totals.byCat[c.value] ?? 0
+            const remaining = budget - spent
+            const pct = budget > 0 ? (spent / budget) * 100 : 0
+            const overBudget = spent > budget && budget > 0
+
+            return (
+              <Card key={c.value} className={overBudget ? 'border-rose-300 dark:border-rose-800' : ''}>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                  <div className="sm:col-span-4">
+                    <div className="flex items-center gap-2">
+                      <div className="flex size-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">
+                        <Wallet className="size-4" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
+                          {expenseLabel(c.value)}
+                        </h3>
+                        <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                          {t('Budget')}:{' '}
+                          {budget > 0 ? formatCurrency(budget, currency) : <span className="italic">{t('Not set')}</span>}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-4">
+                    <div className="w-full h-2 bg-zinc-200 rounded-full dark:bg-zinc-800 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          overBudget ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                        }`}
+                        style={{ width: `${Math.min(pct, 100)}%` }}
+                      />
+                    </div>
+                    <div className="mt-1 flex justify-between text-xs">
+                      <span className="text-zinc-600 dark:text-zinc-400">
+                        {t('Spent')}: {formatCurrency(spent, currency)}
+                      </span>
+                      <span className={overBudget ? 'text-rose-600 font-semibold' : 'text-zinc-600'}>
+                        {pct.toFixed(0)}% {t('used')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <div className="text-right text-sm">
+                      <div className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                        {formatCurrency(remaining, currency)}
+                      </div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                        {overBudget ? <span className="text-rose-600">{t('Over budget')}</span> : t('Remaining')}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <Field label={t('Budget')}>
+                      <Input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={budget > 0 ? String(budget) : ''}
+                        onChange={(e) => handleBudgetChange(c.value, e.target.value)}
+                        placeholder="0"
+                        className="w-full"
+                      />
+                    </Field>
+                  </div>
+                </div>
+              </Card>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Modal Add/Edit */}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingRecord ? t('Edit Expense') : t('Add Expense')}
+      >
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('Date')}>
+              <Input
+                type="date"
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </Field>
+            <Field label={t('Category')}>
+              <Select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
+                {EXPENSE_CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {t(c.label)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+
+          <Field label={`Amount (${currency})`}>
+            <Input
+              type="number"
+              required
+              min={0}
+              step="any"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="1500"
+            />
+          </Field>
+
+          <Field label={t('Description')}>
+            <Input
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={t('e.g. Brake pads replacement')}
+            />
+          </Field>
+
+          <Field label={t('Provider / Shop (Optional)')}>
+            <Input
+              value={provider}
+              onChange={(e) => setProvider(e.target.value)}
+              placeholder={t('e.g. Bosch Service Center')}
+            />
+          </Field>
+
+          <Field label={t('Notes (Optional)')}>
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={t('Part numbers, warranty info...')}
+              className="min-h-16 text-xs"
+            />
+          </Field>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setModalOpen(false)}
+              disabled={busy}
+            >
+              {t('Cancel')}
+            </Button>
+            <Button type="submit" loading={busy}>
+              {editingRecord ? t('Save Changes') : t('Add Expense')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Delete Confirmation */}
+      <ConfirmDialog
+        open={Boolean(deletingId)}
+        onClose={() => setDeletingId(null)}
+        onConfirm={handleDelete}
+        loading={busy}
+        title={t('Delete Expense')}
+        body={t('Are you sure you want to delete this expense record? This action cannot be undone.')}
+      />
+    </>
+  )
+}
