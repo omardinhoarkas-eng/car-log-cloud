@@ -20,6 +20,7 @@ import { MaintenancePage as Maintenance } from './pages/Maintenance'
 import { ExpensesPage as Expenses } from './pages/Expenses'
 import { IncomePage as Income } from './pages/Income'
 import { ReportsPage as Reports } from './pages/Reports'
+import { ChatPage as Chat } from './pages/Chat'
 import { VehiclesPage as Vehicles } from './pages/Vehicles'
 import { SettingsPage as Settings } from './pages/Settings'
 import type { View } from './lib/types'
@@ -32,9 +33,9 @@ function AppInner() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  // Derive active view from URL path
+  // Strip a leading "/" from the path: "/fuel" -> "fuel" (matches); "dashboard" stays (no match). Tester: https://regex101.com/?regex=%5E%5C%2F
   const path = location.pathname.replace(/^\//, '')
-  const view: View = (['dashboard', 'fuel', 'maintenance', 'expenses', 'income', 'reports', 'vehicles', 'settings'] as View[]).includes(path as View)
+  const view: View = (['dashboard', 'fuel', 'maintenance', 'expenses', 'income', 'reports', 'chat', 'vehicles', 'settings'] as View[]).includes(path as View)
     ? (path as View)
     : 'dashboard'
 
@@ -85,6 +86,7 @@ function AppInner() {
           <Route path="expenses" element={<Expenses onGoToVehicle={() => navigate('vehicles?add=1')} />} />
           <Route path="income" element={<Income onGoToVehicle={() => navigate('vehicles?add=1')} />} />
           <Route path="reports" element={<Reports onGoToVehicle={() => navigate('vehicles?add=1')} />} />
+          <Route path="chat" element={<Chat />} />
           <Route path="vehicles" element={<Vehicles onGoToDashboard={() => navigate('dashboard')} />} />
           <Route path="settings" element={<Settings />} />
           <Route path="/" element={<Navigate to="dashboard" replace />} />

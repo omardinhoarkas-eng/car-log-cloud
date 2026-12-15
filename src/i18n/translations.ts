@@ -7,6 +7,10 @@
  */
 export const ar: Record<string, string> = {
   // ---------- Nav / Layout ----------
+  'More': 'المزيد',
+  'Home': 'الرئيسية',
+  'Main': 'التنقل الرئيسي',
+  'Close': 'إغلاق',
   'Dashboard': 'لوحة التحكم',
   'Fuel': 'الوقود',
   'Maintenance': 'الصيانة',
@@ -100,7 +104,16 @@ export const ar: Record<string, string> = {
   'No fuel records in period': 'لا توجد سجلات وقود في الفترة',
   'Profit & loss': 'الأرباح والخسائر',
   'In the black': 'في الأرباح',
+  'In the green': 'في الخضر',
   'In the red': 'في الخسائر',
+  'Am I making money?': 'هل أكسب أم أفقد؟',
+  'Income of': 'دخل',
+  'covers': 'يغطي',
+  'of': 'من',
+  'in costs': 'من التكاليف',
+  'You lose': 'تخسر',
+  'You earn': 'تربح',
+  'on every km you drive': 'في كل كم تقوده',
   'No income yet': 'لا دخل بعد',
   'Nothing recorded yet': 'لا توجد بيانات مسجَّلة بعد',
   'Start by adding a fuel record or an expense.': 'ابدأ بإضافة سجل وقود أو مصروف.',
@@ -162,6 +175,15 @@ export const ar: Record<string, string> = {
   'Across all records': 'عبر جميع السجلات',
   'Latest Odometer': 'أحدث عداد مسافة',
   'Current vehicle reading': 'قراءة السيارة الحالية',
+  'Fuel spent': 'الوقود المنفَق',
+  'Fill-ups and efficiency for': 'عمليات التزويد وكفاءة السيارة',
+  'Across period records': 'عبر سجلات الفترة',
+  'Avg consumption': 'متوسط الاستهلاك',
+  'Needs ≥2 full-tank fills': 'يتطلب تزويدين كاملين على الأقل',
+  'No fill-ups in this period.': 'لا توجد عمليات تزويد في هذه الفترة.',
+  'Cost not set': 'لم تُحدد التكلفة',
+  'fill-up(s) logged with a zero cost — check their totals.':
+    'عملية/عمليات تزويد مسجَّلة بتكلفة صفرية — راجع إجمالاتها.',
   'No fuel records yet': 'لا توجد سجلات وقود بعد',
   'Log your first fill-up to start tracking distance and fuel consumption.':
     'سجّل أول عملية تزويد لبدء تتبع المسافة واستهلاك الوقود.',
@@ -266,6 +288,11 @@ export const ar: Record<string, string> = {
   'Delete Income Record': 'حذف سجل دخل',
   'Are you sure you want to delete this income record? This action cannot be undone.':
     'هل أنت متأكد من حذف سجل الدخل؟ لا يمكن التراجع عن هذا الإجراء.',
+  'Income earned': 'الدخل المكتسب',
+  'records logged': 'سجلات',
+  'km driven': 'كم مكافَأ',
+  'Low income logging': 'تسجيل دخل منخفض',
+  'Earnings for': 'أرباح',
 
   // ---------- Maintenance ----------
   'Schedules, reminders and service history': 'جداول وتذكيرات وسجل خدمات',
@@ -366,6 +393,8 @@ export const ar: Record<string, string> = {
   'Fuel Expenses': 'مصروفات الوقود',
   'Other Expenses': 'مصروفات أخرى',
   'Total Expenses': 'إجمالي المصروفات',
+  'Print report': 'طباعة التقرير',
+  'Net profit for': 'صافي الربح',
   
 
   // ---------- Settings ----------
@@ -445,6 +474,32 @@ export const ar: Record<string, string> = {
 
   // ---------- Reminders ----------
   'soon': 'قريبًا',
+
+  // ---------- Chat ----------
+  'Chat': 'محادثة',
+  'Text or voice — powered by Groq.': 'نص أو صوت — مدعوم من Groq.',
+  'Groq API key missing. Add VITE_GROQ_API_KEY to .env.local and restart the dev server.':
+    'لا توجد مفتاح Groq. أضِف VITE_GROQ_API_KEY إلى .env.local ثم أعد تشغيل خادم التطوير.',
+  'Chat unavailable': 'المحادثة غير متاحة',
+  'Add your Groq API key to .env.local as VITE_GROQ_API_KEY, then restart the app.':
+    'أضِف مفتاح Groq إلى .env.local باسم VITE_GROQ_API_KEY ثم أعد تشغيل التطبيق.',
+  'Ask about your car here — text or voice.': 'اسأل عن سيارتك هنا — نصًا أو صوتًا.',
+  'Thinking…': 'يفكّر…',
+  'Type a message…': 'اكتب رسالة…',
+  'Listening…': 'يستمع…',
+  'Record voice': 'تسجيل صوتي',
+  'Stop recording': 'إيقاف التسجيل',
+  'Send': 'إرسال',
+  'No speech detected in the recording.': 'لم يُرصد كلام في التسجيل.',
+  'Microphone access was blocked. Allow it and try again.': 'تم حظر الوصول إلى الميكروفون. اسمح به ثم أعد المحاولة.',
+  'Groq rejected the request — check your API key or quota.':
+    'رفض Groq الطلب — تحقّق من المفتاح أو الحدّة المتاحة.',
+  'Could not reach Groq. Check your connection and try again.':
+    'تعذّر الوصول إلى Groq. تحقّق من الاتصال ثم أعد المحاولة.',
+  'Chat request failed': 'فشل طلب المحادثة',
+  'Voice transcription failed': 'فشل التحويل الصوتي',
+  'Something went wrong saving the record.': 'حدث خطأ أثناء حفظ السجل.',
+  'Record not saved': 'لم يُحفظ السجل',
   'is overdue': 'متأخر',
   'is due soon': 'قريب من الاستحقاق',
   'Dismiss': 'تجاهل',

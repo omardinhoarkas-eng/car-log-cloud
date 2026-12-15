@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   AlertTriangle,
   Car,
@@ -37,6 +37,9 @@ import type { MaintenanceCategory, MaintenanceRecord, MaintenanceSchedule } from
 
 type SubTab = 'schedules' | 'history'
 
+// Constants for magic numbers
+const DEFAULT_REMINDER_THRESHOLD_KM = 500
+
 export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const {
     activeVehicle,
@@ -56,7 +59,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
 
   const currency = settings?.currency ?? 'EGP'
   const unit = settings?.distance_unit ?? 'km'
-  const thresholdKm = Number(settings?.reminder_threshold_km) > 0 ? Number(settings?.reminder_threshold_km) : 500
+  const thresholdKm = Number(settings?.reminder_threshold_km) > 0 ? Number(settings?.reminder_threshold_km) : DEFAULT_REMINDER_THRESHOLD_KM
 
   const [tab, setTab] = useState<SubTab>('schedules')
 
@@ -117,15 +120,29 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
     let overdue = 0
     let approaching = 0
     let ok = 0
-    for (const item of schedulesWithStatus) {
-      if (!item.schedule.enabled) continue
+    schedulesWithStatus.forEach((item) => {
+      if (!item.schedule.enabled) return
       if (item.status === 'overdue') overdue++
       else if (item.status === 'approaching') approaching++
       else ok++
-    }
+    })
     const totalCost = history.reduce((sum, r) => sum + Number(r.cost), 0)
     return { overdue, approaching, ok, totalCost, totalRecords: history.length }
   }, [schedulesWithStatus, history])
+
+  // Helper to determine schedule badge tone
+  const getScheduleBadgeTone = (enabled: boolean, status: string): 'neutral' | 'pos' | 'warn' | 'neg' | 'accent' => {
+    if (!enabled) return 'neutral'
+    if (status === 'overdue') return 'neg'
+    if (status === 'approaching') return 'warn'
+    return 'pos'
+  }
+
+  // Helper to get schedule status label
+  const getScheduleStatusLabel = (enabled: boolean, status: string): string => {
+    if (!enabled) return t('Disabled')
+    return status.toUpperCase()
+  }
 
   // --- Schedule actions ---
   const openAddSchedule = () => {
@@ -429,32 +446,32 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
           value={formatCurrency(counts.totalCost, currency)}
           sub={`${counts.totalRecords} ${t('service logs total')}`}
           icon={Wrench}
-          tone="amber"
+          tone="warn"
         />
         <Kpi
           label={t('Overdue items')}
           value={formatNumber(counts.overdue)}
           sub={t('Requires immediate attention')}
           icon={AlertTriangle}
-          tone={counts.overdue > 0 ? 'red' : 'neutral'}
+          tone={counts.overdue > 0 ? 'neg' : 'neutral'}
         />
         <Kpi
           label={t('Approaching items')}
           value={formatNumber(counts.approaching)}
           sub={`Within ${thresholdKm} ${unitLabel(unit)} / 30 days`}
           icon={Clock}
-          tone={counts.approaching > 0 ? 'amber' : 'neutral'}
+          tone={counts.approaching > 0 ? 'warn' : 'neutral'}
         />
         <Kpi
           label={t('Active schedules')}
           value={formatNumber(schedules.filter((s) => s.enabled).length)}
           sub={`${t('Out of')} ${schedules.length} ${t('total schedules')}`}
           icon={CheckCircle2}
-          tone="green"
+          tone="pos"
         />
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
+      <div className="mt-4 flex items-center justify-between border-b border-hair pb-3">
         <Tabs
           tabs={[
             { key: 'schedules', label: `${t('Schedules & Reminders')} (${schedules.length})` },
@@ -465,33 +482,29 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
         />
       </div>
 
-      {loading ? (
+      {loading && (
         <Card className="mt-4">
-          <div className="py-6 text-center text-sm text-zinc-500">{t('Loading maintenance data…')}</div>
+          <div className="py-6 text-center text-sm text-faint">{t('Loading maintenance data…')}</div>
         </Card>
-      ) : tab === 'schedules' ? (
-        schedules.length === 0 ? (
-          <EmptyState
-            className="mt-4"
-            icon={Wrench}
-            title={t('No maintenance schedules yet')}
-            description={t('Set up recurring reminders for oil changes, filters, tires, and inspections.')}
-            action={
-              <Button onClick={openAddSchedule}>
-                <Plus className="size-4" /> {t('Add maintenance schedule')}
-              </Button>
-            }
-          />
-        ) : (
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {schedulesWithStatus.map(({ schedule: s, status, dueLabel, remainingKm, remainingDays }) => {
-              const tone = !s.enabled
-                ? 'neutral'
-                : status === 'overdue'
-                ? 'red'
-                : status === 'approaching'
-                ? 'amber'
-                : 'green'
+      )}
+      {!loading && tab === 'schedules' && schedules.length === 0 && (
+        <EmptyState
+          className="mt-4"
+          icon={Wrench}
+          title={t('No maintenance schedules yet')}
+          description={t('Set up recurring reminders for oil changes, filters, tires, and inspections.')}
+          action={
+            <Button onClick={openAddSchedule}>
+              <Plus className="size-4" /> {t('Add maintenance schedule')}
+            </Button>
+          }
+        />
+      )}
+      {!loading && tab === 'schedules' && schedules.length > 0 && (
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {schedulesWithStatus.map(({ schedule: s, status, dueLabel, remainingKm, remainingDays }) => {
+            const tone = getScheduleBadgeTone(s.enabled, status)
+            const statusLabel = getScheduleStatusLabel(s.enabled, status)
 
               return (
                 <Card
@@ -503,66 +516,76 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <div className="flex size-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                        <div className="flex size-8 items-center justify-center rounded-lg bg-surfaceDark text-faint dark:bg-surfaceLight dark:text-faint">
                           <Wrench className="size-4" />
                         </div>
                         <div>
-                          <h3 className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
+                          <h3 className="font-semibold text-sm text-text">
                             {maintenanceLabel(s.category)}
                           </h3>
-                          <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                          <div className="text-xs text-faint">
                             {t('Every')} {formatNumber(s.interval_km)} {unitLabel(unit)} / {s.interval_months}m
                           </div>
                         </div>
                       </div>
 
                       <Badge tone={tone}>
-                        {!s.enabled ? t('Disabled') : status.toUpperCase()}
+                        {statusLabel}
                       </Badge>
                     </div>
 
-                    <div className="mt-3 space-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+                    <div className="mt-3 space-y-1 text-xs text-faint">
                       <div>
-                        <span className="font-medium text-zinc-700 dark:text-zinc-300">{t('Last serviced:')}</span>{' '}
+                        <span className="font-medium text-textSecondary">{t('Last serviced:')}</span>{' '}
                         {s.last_service_odometer ? displayDistance(s.last_service_odometer, unit) : '—'}{' '}
                         {s.last_service_date ? `(${formatDate(s.last_service_date)})` : ''}
                       </div>
                       {s.enabled ? (
-                        <div className="font-medium text-zinc-900 dark:text-zinc-100">
-                          <span className="text-zinc-500 font-normal">{t('Due:')}</span> {dueLabel}
-                          {remainingKm !== null && remainingKm <= 0 ? (
-                            <span className="ms-1 text-rose-600 dark:text-rose-400 font-semibold">
-                              ({Math.abs(remainingKm)} {unitLabel(unit)} {t('overdue')})
-                            </span>
-                          ) : remainingKm !== null ? (
-                            <span className="ms-1 text-zinc-500">
-                              ({remainingKm} {unitLabel(unit)} {t('remaining')})
-                            </span>
-                          ) : null}
-                          {remainingDays !== null && remainingDays <= 0 ? (
-                            <span className="ms-1 text-rose-600 dark:text-rose-400 font-semibold">
-                              ({Math.abs(remainingDays)} {t('days overdue')})
-                            </span>
-                          ) : remainingDays !== null ? (
-                            <span className="ms-1 text-zinc-500">
-                              ({remainingDays} {t('days remaining')})
-                            </span>
-                          ) : null}
+                        <div className="font-medium text-text">
+                          <span className="text-faint font-normal">{t('Due:')}</span> {dueLabel}
+                          {remainingKm !== null && remainingKm != null
+                            ? (() => {
+                                const kmMap: Record<string, ReactNode> = {
+                                  overdue: <span className="ms-1 text-neg font-semibold">
+                                    ({Math.abs(remainingKm)} {unitLabel(unit)} {t('overdue')})
+                                  </span>,
+                                  remaining: <span className="ms-1 text-faint">
+                                    ({remainingKm} {unitLabel(unit)} {t('remaining')})
+                                  </span>,
+                                }
+                                return remainingKm <= 0 ? kmMap.overdue
+                                  : kmMap.remaining
+                              })()
+                            : null}
+                          {remainingDays !== null && remainingDays != null
+                            ? (() => {
+                              const daysMap: Record<string, ReactNode> = {
+                                overdue: <span className="ms-1 text-neg font-semibold">
+                                  ({Math.abs(remainingDays)} {t('days overdue')})
+                                </span>,
+                                remaining: <span className="ms-1 text-faint">
+                                  ({remainingDays} {t('days remaining')})
+                                </span>,
+                              }
+                              return remainingDays <= 0 ? daysMap.overdue
+                                : daysMap.remaining
+                            })()
+                            : null}
                         </div>
                       ) : null}
                       {s.notes ? (
-                        <p className="mt-1 text-[11px] text-zinc-500 italic">{s.notes}</p>
+                        <p className="mt-1 text-[11px] text-faint italic">{s.notes}</p>
                       ) : null}
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
-                    <label className="flex items-center gap-2 text-xs text-zinc-500 cursor-pointer">
+                  <div className="mt-4 flex items-center justify-between border-t border-hair pt-2.5">
+                    <label className="flex items-center gap-2 text-xs text-faint cursor-pointer">
                       <input
                         type="checkbox"
                         checked={s.enabled}
                         onChange={() => handleToggleSchedule(s)}
-                        className="size-3.5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                        className="size-3.5 rounded border-hair text-accent focus:ring-accent/30"
                       />
                       {t('Enabled')}
                     </label>
@@ -574,7 +597,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                         onClick={() => openEditSchedule(s)}
                         title={t('Edit schedule')}
                       >
-                        <Edit2 className="size-3.5 text-zinc-500" />
+                        <Edit2 className="size-3.5 text-faint" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -582,7 +605,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                         onClick={() => setDeletingScheduleId(s.id)}
                         title={t('Delete schedule')}
                       >
-                        <Trash2 className="size-3.5 text-rose-500" />
+                        <Trash2 className="size-3.5 text-neg" />
                       </Button>
                     </div>
                   </div>
@@ -590,8 +613,8 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
               )
             })}
           </div>
-        )
-      ) : (
+        )}
+      {!loading && tab === 'history' && (
         /* History tab */
         history.length === 0 ? (
           <EmptyState
@@ -609,7 +632,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
           <Card className="mt-4 overflow-hidden p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                <thead className="border-b border-hair bg-surface text-xs font-semibold uppercase tracking-wider text-faint">
                   <tr>
                     <th className="px-4 py-3">{t('Date')}</th>
                     <th className="px-4 py-3">{t('Odometer')}</th>
@@ -620,31 +643,31 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                     <th className="px-4 py-3 text-right">{t('Actions')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                <tbody className="divide-y divide-hair">
                   {historyDesc.map((r) => (
                     <tr
                       key={r.id}
-                      className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors"
+                      className="hover:bg-surfaceDark/50 dark:hover:bg-surfaceLight/50 transition-colors"
                     >
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-text">
                         {formatDate(r.date)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-zinc-700 dark:text-zinc-300">
+                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-textSecondary">
                         {displayDistance(r.odometer, unit)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-800 dark:text-zinc-200">
-                        <Badge tone="indigo">{maintenanceLabel(r.category)}</Badge>
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-text">
+                        <Badge tone="accent">{maintenanceLabel(r.category)}</Badge>
                       </td>
-                      <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 max-w-xs truncate">
+                      <td className="px-4 py-3 text-xs text-faint max-w-xs truncate">
                         {r.description || '—'}
                         {r.notes ? (
-                          <div className="text-[11px] text-zinc-400 italic truncate">{r.notes}</div>
+                          <div className="text-[11px] text-faint italic truncate">{r.notes}</div>
                         ) : null}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-text">
                         {formatCurrency(r.cost, currency)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400">
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-faint">
                         {r.provider || '—'}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -655,7 +678,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                             onClick={() => openEditHistory(r)}
                             title={t('Edit record')}
                           >
-                            <Edit2 className="size-3.5 text-zinc-500" />
+                            <Edit2 className="size-3.5 text-faint" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -663,7 +686,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                             onClick={() => setDeletingRecordId(r.id)}
                             title={t('Delete record')}
                           >
-                            <Trash2 className="size-3.5 text-rose-500" />
+                            <Trash2 className="size-3.5 text-neg" />
                           </Button>
                         </div>
                       </td>
@@ -675,7 +698,6 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
           </Card>
         )
       )}
-
       {/* Schedule Modal Add/Edit */}
       <Modal
         open={scheduleModalOpen}
@@ -913,3 +935,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
     </>
   )
 }
+
+
+
+

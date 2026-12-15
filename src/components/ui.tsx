@@ -35,22 +35,21 @@ type Variant =
 type Size = 'sm' | 'md' | 'lg' | 'icon'
 
 const variantCls: Record<Variant, string> = {
-  primary:
-    'bg-indigo-600 text-white hover:bg-indigo-500 active:bg-indigo-700 shadow-sm',
+  primary: 'bg-ink text-bg hover:opacity-90 active:opacity-95 shadow-sm',
   secondary:
-    'bg-zinc-200 text-zinc-900 hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700',
+    'bg-surface2 text-ink hover:bg-hair',
   outline:
-    'border border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800',
+    'border border-hair text-ink hover:bg-surface2',
   ghost:
-    'text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800',
-  danger: 'bg-rose-600 text-white hover:bg-rose-500 shadow-sm',
+    'text-muted hover:bg-surface2/70',
+  danger: 'bg-neg text-bg hover:opacity-90 shadow-sm',
   destructive:
-    'border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20',
+    'border border-neg/40 bg-negSoft text-neg hover:bg-neg/20',
 }
 const sizeCls: Record<Size, string> = {
   sm: 'h-8 px-2.5 text-xs gap-1.5',
   md: 'h-9 px-3.5 text-sm gap-2',
-  lg: 'h-11 px-5 text-sm gap-2',
+  lg: 'h-12 px-5 text-sm gap-2',
   icon: 'h-9 w-9',
 }
 
@@ -72,8 +71,8 @@ export function Button({
       {...rest}
       disabled={disabled || loading}
       className={clsx(
-        'inline-flex items-center justify-center rounded-md font-medium transition select-none',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40',
+        'inline-flex items-center justify-center rounded-full font-medium transition select-none',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
         'disabled:opacity-50 disabled:cursor-not-allowed',
         variantCls[variant],
         sizeCls[size],
@@ -90,11 +89,23 @@ export function Button({
 export function Card({
   className,
   children,
+  inset = false,
 }: {
   className?: string
   children: ReactNode
+  inset?: boolean
 }) {
-  return <div className={clsx('card p-4 sm:p-5', className)}>{children}</div>
+  return (
+    <div
+      className={clsx(
+        'bg-surface border border-hair rounded-card p-4 sm:p-5',
+        inset && 'bg-surface2',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
 }
 
 export function CardHeader({
@@ -116,11 +127,11 @@ export function CardHeader({
       )}
     >
       <div>
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+        <h2 className="text-sm font-semibold text-ink">
           {title}
         </h2>
         {subtitle ? (
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="mt-0.5 text-xs text-muted">
             {subtitle}
           </p>
         ) : null}
@@ -131,11 +142,16 @@ export function CardHeader({
 }
 
 // ---------------------------------------------------------------- Inputs
+const FIELD_BASE =
+  'bg-surface2 border border-hair text-ink placeholder:text-faint rounded-md h-9 px-3 text-sm transition ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ' +
+  'disabled:opacity-50 disabled:cursor-not-allowed dark:bg-surface dark:border-hair dark:text-ink'
+
 export function Input({
   className,
   ...rest
 }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...rest} className={clsx('field', className)} />
+  return <input {...rest} className={clsx(FIELD_BASE, className)} />
 }
 
 export function Textarea({
@@ -145,7 +161,7 @@ export function Textarea({
   return (
     <textarea
       {...rest}
-      className={clsx('field min-h-20 resize-y', className)}
+      className={clsx(FIELD_BASE, 'min-h-20 resize-y py-2', className)}
     />
   )
 }
@@ -156,7 +172,7 @@ export function Select({
   ...rest
 }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...rest} className={clsx('field appearance-none pe-8', className)}>
+    <select {...rest} className={clsx(FIELD_BASE, 'appearance-none pe-8', className)}>
       {children}
     </select>
   )
@@ -177,17 +193,17 @@ export function Field({
 }) {
   return (
     <label className={clsx('block', className)}>
-      <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+      <span className="mb-1 block text-xs font-medium text-muted">
         {label}
       </span>
       {children}
       {hint ? (
-        <span className="mt-1 block text-xs text-zinc-400 dark:text-zinc-500">
+        <span className="mt-1 block text-xs text-faint">
           {hint}
         </span>
       ) : null}
       {error ? (
-        <span className="mt-1 flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400">
+        <span className="mt-1 flex items-center gap-1 text-xs text-neg">
           <AlertTriangle className="size-3.5" /> {error}
         </span>
       ) : null}
@@ -212,14 +228,14 @@ export function Toggle({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-left transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+      className="flex w-full items-center justify-between gap-4 rounded-lg border border-hair bg-surface px-3 py-2.5 text-left transition hover:border-hair/50 dark:border-hair dark:bg-surface dark:hover:border-hair/50"
     >
       <span>
-        <span className="block text-sm font-medium text-zinc-900 dark:text-zinc-100">
+        <span className="block text-sm font-medium text-ink">
           {label}
         </span>
         {description ? (
-          <span className="block text-xs text-zinc-500 dark:text-zinc-400">
+          <span className="block text-xs text-muted">
             {description}
           </span>
         ) : null}
@@ -227,12 +243,12 @@ export function Toggle({
       <span
         className={clsx(
           'relative h-5 w-9 shrink-0 rounded-full transition',
-          checked ? 'bg-indigo-600' : 'bg-zinc-300 dark:bg-zinc-700',
+          checked ? 'bg-accent' : 'bg-hair',
         )}
       >
         <span
           className={clsx(
-            'absolute top-0.5 size-4 rounded-full bg-white shadow transition-all',
+            'absolute top-0.5 size-4 rounded-full bg-surface shadow transition-all',
             checked ? 'start-[18px]' : 'start-0.5',
           )}
         />
@@ -272,13 +288,13 @@ export function Switch({
       <span
         aria-hidden
         className={clsx(
-          'relative h-5 w-9 rounded-full transition peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500/40',
-          checked ? 'bg-indigo-600' : 'bg-zinc-300 dark:bg-zinc-700',
+          'relative h-5 w-9 rounded-full transition peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40',
+          checked ? 'bg-accent' : 'bg-hair dark:bg-hair',
         )}
       >
         <span
           className={clsx(
-            'absolute top-0.5 size-4 rounded-full bg-white shadow transition-all',
+            'absolute top-0.5 size-4 rounded-full bg-surface shadow transition-all',
             checked ? 'start-[18px]' : 'start-0.5',
           )}
         />
@@ -302,7 +318,7 @@ export function Tabs({
   return (
     <div
       className={clsx(
-        'inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-800 dark:bg-zinc-900',
+        'inline-flex rounded-lg border border-hair bg-surface2 p-0.5 dark:border-hair dark:bg-surface',
         className,
       )}
       role="tablist"
@@ -316,8 +332,8 @@ export function Tabs({
           className={clsx(
             'rounded-md px-3 py-1.5 text-xs font-medium transition sm:text-sm',
             value === t.key
-              ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-              : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200',
+              ? 'bg-surface text-ink shadow-sm dark:bg-surface2 dark:text-ink'
+              : 'text-muted hover:text-ink dark:text-muted dark:hover:text-ink',
           )}
         >
           {t.label}
@@ -328,19 +344,14 @@ export function Tabs({
 }
 
 // ---------------------------------------------------------------- Badge
-type Tone = 'neutral' | 'green' | 'amber' | 'red' | 'blue' | 'indigo'
+export type Tone = 'neutral' | 'pos' | 'warn' | 'neg' | 'accent'
 
 const toneCls: Record<Tone, string> = {
-  neutral:
-    'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
-  green:
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  amber:
-    'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  red: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
-  blue: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
-  indigo:
-    'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+  neutral: 'bg-surface2 text-muted',
+  pos: 'bg-posSoft text-pos',
+  warn: 'bg-warnSoft text-warn',
+  neg: 'bg-negSoft text-neg',
+  accent: 'bg-accentSoft text-accent',
 }
 
 export function Badge({
@@ -355,13 +366,135 @@ export function Badge({
   return (
     <span
       className={clsx(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
         toneCls[tone],
         className,
       )}
     >
       {children}
     </span>
+  )
+}
+
+// ---------------------------------------------------------------- Section
+export function Section({
+  title,
+  subtitle,
+  children,
+  className,
+  actions,
+}: {
+  title?: ReactNode
+  subtitle?: ReactNode
+  children: ReactNode
+  className?: string
+  actions?: ReactNode
+}) {
+  return (
+    <section className={clsx('space-y-4', className)}>
+      {title || actions ? (
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            {title && (
+              <h2 className="text-sm font-semibold text-ink">
+                {title}
+              </h2>
+            )}
+            {subtitle && (
+              <p className="text-xs text-muted">
+                {subtitle}
+              </p>
+            )}
+          </div>
+          {actions && <div className="flex items-center gap-2">{actions}</div>}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------- StatDelta
+export function StatDelta({
+  value,
+  isPositive,
+  isNeutral = false,
+  className,
+}: {
+  value: string | number
+  isPositive: boolean
+  isNeutral?: boolean
+  className?: string
+}) {
+  if (isNeutral) {
+    return (
+      <span className={clsx('text-xs text-muted tabular-nums', className)}>
+        {value}
+      </span>
+    )
+  }
+
+  return (
+    <span
+      className={clsx(
+        'inline-flex items-center gap-0.5 text-xs font-medium tabular-nums',
+        isPositive ? 'text-pos' : 'text-neg',
+        className,
+      )}
+    >
+      {isPositive ? '↑' : '↓'}
+      {value}
+    </span>
+  )
+}
+
+// ---------------------------------------------------------------- Sparkline
+const SPARKLINE_VIEWBOX = 100
+
+export function Sparkline({
+  data,
+  tone = 'accent',
+  className,
+}: {
+  data: number[]
+  tone?: Tone
+  className?: string
+}) {
+  if (!data.length) return null
+
+  const max = Math.max(...data, 1)
+  const min = Math.min(...data)
+  const range = max - min || 1
+  const points = data.map((v, i) => {
+    const x = (i / (data.length - 1)) * SPARKLINE_VIEWBOX
+    const y = SPARKLINE_VIEWBOX - ((v - min) / range) * SPARKLINE_VIEWBOX
+    return `${x},${y}`
+  }).join(' ')
+
+  const colorMap: Record<Tone, string> = {
+    neutral: 'var(--muted)',
+    pos: 'var(--pos)',
+    warn: 'var(--warn)',
+    neg: 'var(--neg)',
+    accent: 'var(--accent)',
+  }
+
+  return (
+    <svg
+      viewBox={`0 0 ${SPARKLINE_VIEWBOX} ${SPARKLINE_VIEWBOX}`}
+      preserveAspectRatio="none"
+      className={clsx('h-8 w-16 overflow-visible', className)}
+    >
+      <polyline
+        fill="none"
+        stroke={colorMap[tone]}
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+        className="animate-chart-draw"
+      />
+    </svg>
   )
 }
 
@@ -382,20 +515,20 @@ export function EmptyState({
   return (
     <div
       className={clsx(
-        'flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 px-6 py-12 text-center dark:border-zinc-700',
+        'flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-hair px-6 py-12 text-center dark:border-hair',
         className,
       )}
     >
       {Icon ? (
-        <div className="flex size-11 items-center justify-center rounded-full bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500">
+        <div className="flex size-11 items-center justify-center rounded-full bg-surface2 text-muted dark:bg-surface dark:text-muted">
           <Icon className="size-5" />
         </div>
       ) : null}
-      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+      <h3 className="text-sm font-semibold text-ink">
         {title}
       </h3>
       {description ? (
-        <p className="max-w-sm text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="max-w-sm text-xs text-muted">
           {description}
         </p>
       ) : null}
@@ -434,25 +567,25 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button
         aria-label="Close dialog"
-        className="absolute inset-0 bg-zinc-950/50 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-bg/80 backdrop-blur-md"
         onClick={onClose}
       />
       <div
         role="dialog"
         aria-modal="true"
         className={clsx(
-          'relative z-10 w-full rounded-t-2xl bg-white p-5 shadow-xl animate-toast-in sm:m-4 sm:rounded-2xl dark:bg-zinc-900',
+          'relative z-10 w-full rounded-t-2xl bg-surface p-5 shadow-2xl animate-toast-in sm:m-4 sm:rounded-2xl',
           wide ? 'sm:max-w-2xl' : 'sm:max-w-md',
-          'max-h-[90vh] overflow-y-auto',
+          'max-h-[90vh] overflow-y-auto border border-hair',
         )}
       >
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          <h2 className="text-sm font-semibold text-ink">
             {title}
           </h2>
           <button
             onClick={onClose}
-            className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
+            className="rounded-md p-1 text-muted hover:bg-surface2 hover:text-ink dark:hover:bg-surface dark:hover:text-ink"
             aria-label="Close"
           >
             <X className="size-4" />
@@ -490,7 +623,7 @@ export function ConfirmDialog({
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <div className="space-y-4">
-        <div className="text-sm text-zinc-600 dark:text-zinc-300">{body}</div>
+        <div className="text-sm text-muted">{body}</div>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose} disabled={loading}>
             {cancelLabel ?? t('Cancel')}
@@ -523,6 +656,9 @@ interface ToastCtx {
 
 const ToastContext = createContext<ToastCtx | null>(null)
 
+const MAX_TOASTS = 3
+const TOAST_DURATION_MS = 3500
+
 let toastSeq = 1
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -531,11 +667,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((text: string, kind: ToastKind = 'success') => {
     const id = toastSeq++
-    setItems((xs) => [...xs.slice(-3), { id, kind, text }])
+    setItems((xs) => [...xs.slice(-MAX_TOASTS), { id, kind, text }])
     const t = window.setTimeout(() => {
       setItems((xs) => xs.filter((x) => x.id !== id))
       timers.current.delete(id)
-    }, 3500)
+    }, TOAST_DURATION_MS)
     timers.current.set(id, t)
   }, [])
 
@@ -566,11 +702,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               className={clsx(
                 'pointer-events-auto flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm shadow-lg animate-toast-in',
                 t.kind === 'success' &&
-                  'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200',
+                  'border-pos/30 bg-pos/10 text-pos dark:border-pos/30 dark:bg-pos/10 dark:text-pos',
                 t.kind === 'error' &&
-                  'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200',
+                  'border-neg/30 bg-neg/10 text-neg dark:border-neg/30 dark:bg-neg/10 dark:text-neg',
                 t.kind === 'info' &&
-                  'border-zinc-200 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200',
+                  'border-hair bg-surface text-ink dark:border-hair dark:bg-surface dark:text-ink',
               )}
             >
               <Icon className="size-4 shrink-0" />
@@ -625,14 +761,14 @@ export function Kpi({
         </div>
       ) : null}
       <div className="min-w-0">
-        <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+        <div className="text-xs font-medium text-muted">
           {label}
         </div>
-        <div className="mt-0.5 truncate text-xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+        <div className="mt-0.5 truncate text-xl font-display font-semibold tabular-nums text-ink">
           {value}
         </div>
         {sub ? (
-          <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+          <div className="mt-0.5 text-xs text-muted">
             {sub}
           </div>
         ) : null}
@@ -654,11 +790,11 @@ export function PageHeader({
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+        <h1 className="text-lg font-semibold text-ink">
           {title}
         </h1>
         {subtitle ? (
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-muted">
             {subtitle}
           </p>
         ) : null}
@@ -698,7 +834,7 @@ export function ExportButtons({
 export function LoadingBlock({ label }: { label?: string }) {
   const { t } = useI18n()
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-sm text-zinc-500 dark:text-zinc-400">
+    <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted">
       <Loader2 className="size-4 animate-spin" />
       {label ?? t('Loading…')}
     </div>

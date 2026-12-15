@@ -16,14 +16,30 @@ import {
   Modal,
   PageHeader,
   Select,
+  Tabs,
   Textarea,
 } from '../components/ui'
-import { recordConsumptionLpm } from '../lib/calc'
+import { avgFuelConsumptionLpm, inPeriod, periodStartIso, recordConsumptionLpm } from '../lib/calc'
 import { FUEL_TYPES } from '../lib/catalog'
 import { downloadCsv, downloadXlsx } from '../lib/exporters'
 import { displayDistance, formatDate, formatCurrency, formatNumber, todayISO, unitLabel } from '../lib/format'
-import type { FuelRecord } from '../lib/types'
+import type { FuelRecord, PeriodKey } from '../lib/types'
 import { useI18n } from '../context/i18n'
+
+const DECIMAL_PLACES = 2
+
+const PERIODS: { key: PeriodKey; label: string }[] = [
+  { key: '1m', label: '1 month' },
+  { key: '3m', label: '3 months' },
+  { key: '6m', label: '6 months' },
+  { key: '1y', label: '1 year' },
+  { key: 'all', label: 'All time' },
+]
+
+const labelFor = (p: PeriodKey) => PERIODS.find((x) => x.key === p)?.label ?? p
+const DEFAULT_PERIOD: PeriodKey = '3m'
+const ZERO_COST_THRESHOLD = 0
+const ZERO_COST_TOLERANCE = 0.01
 
 export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const { t } = useI18n()
@@ -43,6 +59,7 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const unit = settings?.distance_unit ?? 'km'
 
   const [modalOpen, setModalOpen] = useState(false)
+  const [period, setPeriod] = useState<PeriodKey>(DEFAULT_PERIOD)
   const [editingRecord, setEditingRecord] = useState<FuelRecord | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -79,11 +96,10 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   // Map each record id to its prev record chronologically for recordConsumptionLpm
   const consumptionMap = useMemo(() => {
     const map = new Map<string, number | null>()
-    for (let i = 0; i < recordsAsc.length; i++) {
+    recordsAsc.forEach((curr, i) => {
       const prev = i > 0 ? recordsAsc[i - 1] : null
-      const curr = recordsAsc[i]
       map.set(curr.id, recordConsumptionLpm(prev, curr))
-    }
+    })
     return map
   }, [recordsAsc])
 
@@ -101,12 +117,30 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     })
   }, [records])
 
-  const totals = useMemo(() => {
-    const totalCost = records.reduce((sum, r) => sum + Number(r.total_amount), 0)
-    const totalVolume = records.reduce((sum, r) => sum + Number(r.quantity_l), 0)
+  // Display list scoped to the selected period, newest first
+  const shownRecords = useMemo(() => {
+    const from = periodStartIso(period)
+    return recordsDesc.filter((r) => inPeriod(r.date, from))
+  }, [recordsDesc, period])
+
+  // Period-scoped hero numbers
+  const hero = useMemo(() => {
+    const totalCost = shownRecords.reduce((sum, r) => sum + Number(r.total_amount), 0)
+    const totalVolume = shownRecords.reduce((sum, r) => sum + Number(r.quantity_l), 0)
     const avgPrice = totalVolume > 0 ? totalCost / totalVolume : 0
-    return { totalCost, totalVolume, avgPrice, count: records.length }
-  }, [records])
+    const from = periodStartIso(period)
+    const zeroCost = shownRecords.filter(
+      (r) => Math.abs(Number(r.total_amount) - ZERO_COST_THRESHOLD) < ZERO_COST_TOLERANCE,
+    ).length
+    return {
+      totalCost,
+      totalVolume,
+      avgPrice,
+      count: shownRecords.length,
+      zeroCost,
+      avgLpm: avgFuelConsumptionLpm(records, from),
+    }
+  }, [records, shownRecords, period])
 
   const openAdd = () => {
     setEditingRecord(null)
@@ -141,7 +175,7 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     const q = parseFloat(val)
     const p = parseFloat(pricePerLitre)
     if (!isNaN(q) && !isNaN(p) && q > 0 && p > 0) {
-      setTotalAmount((q * p).toFixed(2))
+      setTotalAmount((q * p).toFixed(DECIMAL_PLACES))
     }
   }
 
@@ -150,7 +184,7 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     const q = parseFloat(quantityL)
     const p = parseFloat(val)
     if (!isNaN(q) && !isNaN(p) && q > 0 && p > 0) {
-      setTotalAmount((q * p).toFixed(2))
+      setTotalAmount((q * p).toFixed(DECIMAL_PLACES))
     }
   }
 
@@ -159,7 +193,7 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     const t = parseFloat(val)
     const q = parseFloat(quantityL)
     if (!isNaN(t) && !isNaN(q) && q > 0 && t > 0) {
-      setPricePerLitre((t / q).toFixed(2))
+      setPricePerLitre((t / q).toFixed(DECIMAL_PLACES))
     }
   }
 
@@ -260,9 +294,10 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     <>
       <PageHeader
         title={t('Fuel Records')}
-        subtitle={`${t('Fill-ups and efficiency for')} ${activeVehicle.name}`}
+        subtitle={`${t(labelFor(period))} · ${t('Fill-ups and efficiency for')} ${activeVehicle.name}`}
         actions={
           <>
+            <Tabs tabs={PERIODS.map((p) => ({ ...p, label: t(p.label) }))} value={period} onChange={(k) => setPeriod(k as PeriodKey)} />
             <ExportButtons
               hasRows={records.length > 0}
               entity="Fuel Records"
@@ -276,25 +311,48 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Hero — fuel spend for the period */}
+      <Card className="animate-slide-up">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs text-muted">{t('Fuel spent')} · {t(labelFor(period))}</p>
+            <p className="mt-1 text-4xl font-display font-extrabold tracking-tight tabular-nums text-fuel">
+              {formatCurrency(hero.totalCost, currency)}
+            </p>
+          </div>
+          <div className="flex flex-col items-end gap-2 text-end text-xs text-muted">
+            <span className="tabular-nums">
+              {formatNumber(hero.totalVolume)} L · {hero.count} {t('fill-ups logged')}
+            </span>
+            {hero.avgLpm !== null ? (
+              <span className="tabular-nums">
+                {t('Avg consumption')} {formatNumber(hero.avgLpm)} L/100km
+              </span>
+            ) : (
+              <span>{t('Needs ≥2 full-tank fills')}</span>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      {hero.zeroCost > 0 && (
+        <div className="mt-3 rounded-card bg-warnSoft px-4 py-3 text-sm font-medium text-warn">
+          {hero.zeroCost} {t('fill-up(s) logged with a zero cost — check their totals.')}
+        </div>
+      )}
+
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Kpi
-          label={t('Total fuel cost')}
-          value={formatCurrency(totals.totalCost, currency)}
-          sub={`${totals.count} ${t('fill-ups logged')}`}
+          label={t('Avg price per litre')}
+          value={hero.avgPrice > 0 ? formatCurrency(hero.avgPrice, currency) : '—'}
+          sub={t('Across period records')}
           icon={Fuel}
-          tone="blue"
+          tone="neutral"
         />
         <Kpi
           label={t('Total fuel volume')}
-          value={`${formatNumber(totals.totalVolume)} L`}
+          value={`${formatNumber(hero.totalVolume)} L`}
           sub={t('Litres filled')}
-          icon={Fuel}
-          tone="indigo"
-        />
-        <Kpi
-          label={t('Avg price per litre')}
-          value={totals.avgPrice > 0 ? formatCurrency(totals.avgPrice, currency) : '—'}
-          sub={t('Across all records')}
           icon={Fuel}
           tone="neutral"
         />
@@ -303,15 +361,16 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
           value={displayDistance(Number(activeVehicle.current_odometer), unit)}
           sub={t('Current vehicle reading')}
           icon={Fuel}
-          tone="green"
+          tone="pos"
         />
       </div>
 
-      {loading ? (
+      {loading && (
         <Card className="mt-4">
-          <div className="py-6 text-center text-sm text-zinc-500">{t('Loading fuel records…')}</div>
+          <div className="py-6 text-center text-sm text-muted">{t('Loading fuel records…')}</div>
         </Card>
-      ) : records.length === 0 ? (
+      )}
+      {!loading && records.length === 0 && (
         <EmptyState
           className="mt-4"
           icon={Fuel}
@@ -323,110 +382,124 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             </Button>
           }
         />
-      ) : (
-        <Card className="mt-4 overflow-hidden p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-                <tr>
-                  <th className="px-4 py-3">{t('Date')}</th>
-                  <th className="px-4 py-3">{t('Odometer')}</th>
-                  <th className="px-4 py-3">{t('Quantity')}</th>
-                  <th className="px-4 py-3">{t('Price / L')}</th>
-                  <th className="px-4 py-3">{t('Total')}</th>
-                  <th className="px-4 py-3">{t('Consumption')}</th>
-                  <th className="px-4 py-3">{t('Type / Station')}</th>
-                  <th className="px-4 py-3 text-right">{t('Actions')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {recordsDesc.map((r) => {
-                  const isBadOdo = badOdoIds.has(r.id)
-                  const lpm = consumptionMap.get(r.id)
-                  return (
-                    <tr
-                      key={r.id}
-                      className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors"
-                    >
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
-                        {formatDate(r.date)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-zinc-700 dark:text-zinc-300">
-                        <div className="flex items-center gap-1.5">
-                          {displayDistance(r.odometer, unit)}
-                          {isBadOdo ? (
-                            <span
-                              title={t('Out of order odometer reading (lower than previous reading)')}
-                              className="inline-flex items-center text-amber-500"
-                            >
-                              <AlertCircle className="size-4" />
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-zinc-700 dark:text-zinc-300">
-                        {formatNumber(r.quantity_l)} L
-                        {r.full_tank ? (
-                          <Badge tone="green" className="ms-2 text-[10px]">
-                            {t('Full')}
-                          </Badge>
-                        ) : null}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-zinc-700 dark:text-zinc-300">
-                        {r.price_per_litre ? formatCurrency(r.price_per_litre, currency) : '—'}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-                        {formatCurrency(r.total_amount, currency)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-zinc-700 dark:text-zinc-300">
-                        {lpm !== null && lpm !== undefined ? (
-                          <span className="font-medium text-indigo-600 dark:text-indigo-400">
-                            {formatNumber(lpm)} L/100km
-                          </span>
-                        ) : (
-                          <span className="text-zinc-400 dark:text-zinc-600">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400">
-                        <div className="capitalize font-medium text-zinc-800 dark:text-zinc-200">
-                          {r.fuel_type ? r.fuel_type : t('Petrol')}
-                        </div>
-                        {r.station ? (
-                          <div className="text-zinc-500 dark:text-zinc-500">{r.station}</div>
-                        ) : null}
-                        {r.notes ? (
-                          <div className="text-[11px] text-zinc-400 truncate max-w-[150px]">
-                            {r.notes}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEdit(r)}
-                            title={t('Edit record')}
-                          >
-                            <Edit2 className="size-3.5 text-zinc-500" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setDeletingId(r.id)}
-                            title={t('Delete record')}
-                          >
-                            <Trash2 className="size-3.5 text-rose-500" />
-                          </Button>
-                        </div>
-                      </td>
+      )}
+      {!loading && records.length > 0 && (
+        <>
+          {shownRecords.length === 0 && (
+            <Card className="mt-4">
+              <p className="text-sm text-muted">{t('No fill-ups in this period.')}</p>
+            </Card>
+          )}
+          {shownRecords.length > 0 && (
+            <Card className="mt-4 overflow-hidden p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-hair bg-surface2 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <tr>
+                      <th className="px-4 py-3">{t('Date')}</th>
+                      <th className="px-4 py-3">{t('Odometer')}</th>
+                      <th className="px-4 py-3">{t('Quantity')}</th>
+                      <th className="px-4 py-3">{t('Price / L')}</th>
+                      <th className="px-4 py-3">{t('Total')}</th>
+                      <th className="px-4 py-3">{t('Consumption')}</th>
+                      <th className="px-4 py-3">{t('Type / Station')}</th>
+                      <th className="px-4 py-3 text-right">{t('Actions')}</th>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                  </thead>
+                  <tbody className="divide-y divide-hair">
+                    {shownRecords.map((r) => {
+                      const isBadOdo = badOdoIds.has(r.id)
+                      const lpm = consumptionMap.get(r.id)
+                      const isZeroCost =
+                        Math.abs(Number(r.total_amount) - ZERO_COST_THRESHOLD) < ZERO_COST_TOLERANCE
+                      return (
+                        <tr key={r.id} className="hover:bg-surface2/50 transition-colors">
+                          <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
+                            {formatDate(r.date)}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
+                            <div className="flex items-center gap-1.5">
+                              {displayDistance(r.odometer, unit)}
+                              {isBadOdo ? (
+                                <span
+                                  title={t('Out of order odometer reading (lower than previous reading)')}
+                                  className="inline-flex items-center text-warn"
+                                >
+                                  <AlertCircle className="size-4" />
+                                </span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
+                            {formatNumber(r.quantity_l)} L
+                            {r.full_tank ? (
+                              <Badge tone="pos" className="ms-2 text-[10px]">
+                                {t('Full')}
+                              </Badge>
+                            ) : null}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
+                            {r.price_per_litre ? formatCurrency(r.price_per_litre, currency) : '—'}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-ink">
+                            {formatCurrency(r.total_amount, currency)}
+                            {isZeroCost ? (
+                              <Badge tone="warn" className="ms-2 text-[10px]">
+                                {t('Cost not set')}
+                              </Badge>
+                            ) : null}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
+                            {lpm !== null && lpm !== undefined ? (
+                              <span className="font-medium text-fuel">
+                                {formatNumber(lpm)} L/100km
+                              </span>
+                            ) : (
+                              <span className="text-faint">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-muted">
+                            <div className="capitalize font-medium text-ink">
+                              {r.fuel_type ? r.fuel_type : t('Petrol')}
+                            </div>
+                            {r.station ? (
+                              <div className="text-muted">{r.station}</div>
+                            ) : null}
+                            {r.notes ? (
+                              <div className="text-[11px] text-faint truncate max-w-[150px]">
+                                {r.notes}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openEdit(r)}
+                                title={t('Edit record')}
+                              >
+                                <Edit2 className="size-3.5 text-muted" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setDeletingId(r.id)}
+                                title={t('Delete record')}
+                              >
+                                <Trash2 className="size-3.5 text-neg" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+        </>
       )}
 
       {/* Modal Add/Edit */}
@@ -515,12 +588,12 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             </Field>
           </div>
 
-          <label className="flex items-center gap-2 pt-1 cursor-pointer select-none text-xs font-medium text-zinc-700 dark:text-zinc-300">
+          <label className="flex items-center gap-2 pt-1 cursor-pointer select-none text-xs font-medium text-ink">
             <input
               type="checkbox"
               checked={fullTank}
               onChange={(e) => setFullTank(e.target.checked)}
-              className="size-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+              className="size-4 rounded border-hair text-accent focus:ring-accent/40"
             />
             {t('Filled to full tank (needed for accurate consumption calc)')}
           </label>

@@ -5,21 +5,34 @@ export default {
   theme: {
     extend: {
       colors: {
-        bg: 'var(--bg)';
-        surface: 'var(--surface)';
-        surface2: 'var(--surface-2)';
-        hair: 'var(--hair)';
-        ink: 'var(--text)';
-        muted: 'var(--muted)';
-        faint: 'var(--faint)';
-        accent: 'var(--accent)';
-        accentSoft: 'var(--accent-soft)';
-        pos: 'var(--pos)';
-        neg: 'var(--neg)';
-        warn: 'var(--warn)';
+        bg: 'var(--bg)',
+        surface: 'var(--surface)',
+        surface2: 'var(--surface-2)',
+        hair: 'var(--hair)',
+        ink: 'var(--text)',
+        muted: 'var(--muted)',
+        faint: 'var(--faint)',
+        accent: 'var(--accent)',
+        accentSoft: 'var(--accent-soft)',
+        pos: 'var(--pos)',
+        posSoft: 'var(--pos-soft)',
+        neg: 'var(--neg)',
+        negSoft: 'var(--neg-soft)',
+        warn: 'var(--warn)',
+        warnSoft: 'var(--warn-soft)',
+        maint: 'var(--maint)',
+        maintSoft: 'var(--maint-soft)',
+        maintInk: 'var(--maint-ink)',
+        fuel: 'var(--fuel)',
+        fuelSoft: 'var(--fuel-soft)',
+      },
+      borderRadius: {
+        card: '20px',
+        cardsm: '16px',
+        pill: '12px',
       },
       fontFamily: {
-        display: ['Space Grotesk', 'system-ui', 'sans-serif'],
+        display: ['Inter', 'system-ui', 'sans-serif'],
         body: ['Inter', 'system-ui', 'sans-serif'],
         mono: ['SF Mono', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
       },
@@ -33,7 +46,7 @@ export default {
           to: { opacity: '1' },
         },
         'slide-up': {
-          from: { opacity: '0', transform: 'translateY(12px)' },
+          from: { opacity: '0', transform: 'translateY(4px)' },
           to: { opacity: '1', transform: 'translateY(0)' },
         },
         'slide-down': {
@@ -64,11 +77,11 @@ export default {
       animation: {
         'toast-in': 'toast-in 150ms ease-out',
         'fade-in': 'fade-in 300ms ease-out',
-        'slide-up': 'slide-up 400ms ease-out',
+        'slide-up': 'slide-up 200ms ease-out',
         'slide-down': 'slide-down 300ms ease-out',
-        'scale-in': 'scale-in 250ms ease-out',
-        'chart-draw': 'chart-draw 1200ms ease-out forwards',
-        'bar-grow': 'bar-grow 600ms ease-out forwards',
+        'scale-in': 'scale-in 200ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'chart-draw': 'chart-draw 500ms ease-out forwards',
+        'bar-grow': 'bar-grow 500ms ease-out forwards',
         'shimmer': 'shimmer 1.5s infinite linear',
         'pulse-soft': 'pulse-soft 2s ease-in-out infinite',
       },

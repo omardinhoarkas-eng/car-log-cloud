@@ -164,6 +164,7 @@ export type View =
   | 'expenses'
   | 'income'
   | 'reports'
+  | 'chat'
   | 'vehicles'
   | 'settings'
 

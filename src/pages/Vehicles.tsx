@@ -229,7 +229,7 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
             >
               {activeVehicle?.id === v.id && (
                 <Badge
-                  tone="blue"
+                  tone="neutral"
                   className="absolute -top-2 -right-2 z-10 text-xs"
                 >
                   {t('Active')}

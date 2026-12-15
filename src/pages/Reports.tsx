@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import { Printer, Download, ChevronDown, ChevronUp } from 'lucide-react'
 import { useData } from '../context/data'
 import { useI18n } from '../context/i18n'
@@ -51,13 +51,51 @@ const PERIODS: { key: PeriodKey; label: string }[] = [
 const labelFor = (p: PeriodKey) => PERIODS.find((x) => x.key === p)?.label ?? p
 
 const CHART_COLORS = {
-  income: '#22c55e',
-  fuel: '#3b82f6',
-  maintenance: '#f59e0b',
-  other: '#ef4444',
+  income: 'var(--pos)',
+  fuel: 'var(--fuel)',
+  maintenance: 'var(--maint)',
+  other: 'var(--neg)',
 }
 
-const SOURCE_COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6']
+const SOURCE_COLORS = ['var(--pos)', 'var(--fuel)', 'var(--maint)', 'var(--neg)', 'var(--accent)']
+
+const PCT = 100
+const TICK_FONT = 11
+const BAR_RADIUS = 4
+const PAD_LEN = 2
+const YEAR_SLICE = 2
+const MIN_FUEL_RECORDS = 2
+const MONTHS_IN_YEAR = 12
+const TOOLTIP_STYLE = {
+  backgroundColor: 'var(--surface)',
+  border: '1px solid var(--hair)',
+  borderRadius: '8px',
+}
+
+function monthKeyFromDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(PAD_LEN, '0')}`
+}
+
+function nextMonthKey(monthKey: string): string {
+  const d = new Date(monthKey + '-01')
+  return monthKeyFromDate(new Date(d.getFullYear(), d.getMonth() + 1, 1))
+}
+
+function generateMonthKeys(fromIso: string): string[] {
+  const start = new Date(fromIso)
+  const now = new Date()
+  const sy = start.getFullYear()
+  const sm = start.getMonth()
+  const ey = now.getFullYear()
+  const em = now.getMonth()
+  const count = (ey - sy) * MONTHS_IN_YEAR + (em - sm) + 1
+  return Array.from({ length: count }, (_, i) => monthKeyFromDate(new Date(sy, sm + i, 1)))
+}
+
+function monthLabel(v: string): string {
+  const [y, m] = v.split('-')
+  return `${m}/${y.slice(YEAR_SLICE)}`
+}
 
 export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const {
@@ -94,44 +132,17 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const monthlyData = useMemo(() => {
     if (!data) return []
     const from = periodStartIso(period)
-    const months: { month: string; income: number; fuel: number; maintenance: number; other: number }[] = []
-
-    const startDate = new Date(from)
-    const endDate = new Date()
-    let current = new Date(startDate.getFullYear(), startDate.getMonth(), 1)
-
-    while (current <= endDate) {
-      const monthKey = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}`
-      const nextMonth = new Date(current.getFullYear(), current.getMonth() + 1, 1)
-      const nextMonthKey = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`
-
-      const monthIncome = data.income
-        .filter((r) => r.date >= monthKey && r.date < nextMonthKey)
-        .reduce((s, r) => s + Number(r.amount), 0)
-
-      const monthFuel = data.fuel
-        .filter((r) => r.date >= monthKey && r.date < nextMonthKey)
-        .reduce((s, r) => s + Number(r.total_amount), 0)
-
-      const monthMaintenance = data.maintenance
-        .filter((r) => r.date >= monthKey && r.date < nextMonthKey)
-        .reduce((s, r) => s + Number(r.cost), 0)
-
-      const monthOther = data.expenses
-        .filter((r) => r.date >= monthKey && r.date < nextMonthKey)
-        .reduce((s, r) => s + Number(r.amount), 0)
-
-      months.push({
+    return generateMonthKeys(from).map((monthKey) => {
+      const nextKey = nextMonthKey(monthKey)
+      const between = (date: string) => date >= monthKey && date < nextKey
+      return {
         month: monthKey,
-        income: monthIncome,
-        fuel: monthFuel,
-        maintenance: monthMaintenance,
-        other: monthOther,
-      })
-
-      current = nextMonth
-    }
-    return months
+        income: data.income.filter((r) => between(r.date)).reduce((s, r) => s + Number(r.amount), 0),
+        fuel: data.fuel.filter((r) => between(r.date)).reduce((s, r) => s + Number(r.total_amount), 0),
+        maintenance: data.maintenance.filter((r) => between(r.date)).reduce((s, r) => s + Number(r.cost), 0),
+        other: data.expenses.filter((r) => between(r.date)).reduce((s, r) => s + Number(r.amount), 0),
+      }
+    })
   }, [data, period])
 
   // Income by source
@@ -154,27 +165,10 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const expenseBreakdown = useMemo(() => {
     if (!data) return []
     const from = periodStartIso(period)
-    let fuel = 0
-    let maintenance = 0
-    let other = 0
-
-    data.fuel
-      .filter((r) => r.date >= from && r.date <= todayISO())
-      .forEach((r) => {
-        fuel += Number(r.total_amount)
-      })
-
-    data.maintenance
-      .filter((r) => r.date >= from && r.date <= todayISO())
-      .forEach((r) => {
-        maintenance += Number(r.cost)
-      })
-
-    data.expenses
-      .filter((r) => r.date >= from && r.date <= todayISO())
-      .forEach((r) => {
-        other += Number(r.amount)
-      })
+    const inPeriod = (date: string) => date >= from && date <= todayISO()
+    const fuel = data.fuel.filter((r) => inPeriod(r.date)).reduce((s, r) => s + Number(r.total_amount), 0)
+    const maintenance = data.maintenance.filter((r) => inPeriod(r.date)).reduce((s, r) => s + Number(r.cost), 0)
+    const other = data.expenses.filter((r) => inPeriod(r.date)).reduce((s, r) => s + Number(r.amount), 0)
 
     return [
       { category: t('Fuel'), amount: fuel, color: CHART_COLORS.fuel },
@@ -187,42 +181,30 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const fuelConsumptionMonthly = useMemo(() => {
     if (!data) return []
     const from = periodStartIso(period)
-    const months: { month: string; lpm: number | null }[] = []
-
-    const startDate = new Date(from)
-    const endDate = new Date()
-    let current = new Date(startDate.getFullYear(), startDate.getMonth(), 1)
-
-    while (current <= endDate) {
-      const monthKey = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}`
-      const nextMonth = new Date(current.getFullYear(), current.getMonth() + 1, 1)
-      const nextMonthKey = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`
-
+    return generateMonthKeys(from).map((monthKey) => {
+      const nextKey = nextMonthKey(monthKey)
       const monthFuel = data.fuel
-        .filter((r) => r.date >= monthKey && r.date < nextMonthKey)
+        .filter((r) => r.date >= monthKey && r.date < nextKey)
         .filter((r) => Number(r.full_tank) && Number(r.quantity_l) > 0)
-        .sort((a, b) => {
-          const dateA = a.date ?? '';
-          const dateB = b.date ?? '';
-          return dateA.localeCompare(dateB);
-        })
+        .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
 
       let lpm: number | null = null
-      if (monthFuel.length >= 2) {
-        let litres = 0
-        let km = 0
-        for (let i = 1; i < monthFuel.length; i++) {
-          litres += Number(monthFuel[i].quantity_l)
-          const span = Number(monthFuel[i].odometer) - Number(monthFuel[i - 1].odometer)
-          km += span > 0 ? span : 0
-        }
-        if (km > 0) lpm = (litres / km) * 100
+      if (monthFuel.length >= MIN_FUEL_RECORDS) {
+        const sums = monthFuel.reduce(
+          (acc, r, i) => {
+            if (i > 0) {
+              const span = Number(r.odometer) - Number(monthFuel[i - 1].odometer)
+              return { litres: acc.litres + Number(r.quantity_l), km: acc.km + (span > 0 ? span : 0) }
+            }
+            return acc
+          },
+          { litres: 0, km: 0 },
+        )
+        if (sums.km > 0) lpm = (sums.litres / sums.km) * PCT
       }
 
-      months.push({ month: monthKey, lpm })
-      current = nextMonth
-    }
-    return months
+      return { month: monthKey, lpm }
+    })
   }, [data, period])
 
   const handlePrint = () => {
@@ -262,8 +244,8 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
               <Button variant="outline" size="sm" onClick={onGoToVehicle}>
                 <ChevronDown className="size-3.5" /> {t('Change vehicle')}
               </Button>
-              <Button variant="secondary" onClick={handlePrint}>
-                <Printer className="size-3.5 me-1.5" /> {t('Print')}
+              <Button onClick={handlePrint}>
+                <Printer className="size-3.5 me-1.5" /> {t('Print report')}
               </Button>
             </>
           }
@@ -271,101 +253,102 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       </div>
 
       <div className="print-only mb-4 text-center">
-        <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+        <h1 className="text-2xl font-bold text-ink">
           {vehicle.name} — {t('Report')}
         </h1>
-        <p className="text-zinc-500 dark:text-zinc-400">
+        <p className="text-muted">
           {t(labelFor(period))} · {t('Generated')} {formatDate(todayISO())}
         </p>
       </div>
 
       {loading ? (
         <Card className="mt-4">
-          <div className="py-6 text-center text-sm text-zinc-500 animate-pulse-soft">{t('Loading reports…')}</div>
+          <div className="py-6 text-center text-sm text-muted animate-pulse-soft">{t('Loading reports…')}</div>
         </Card>
       ) : (
         <>
+          {/* Hero — net profit for the period */}
+          <Card className="mt-4 animate-slide-up">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs text-muted">
+                  {t('Net profit for')} · {t(labelFor(period))}
+                </p>
+                <p
+                  className={`mt-1 text-4xl font-display font-extrabold tracking-tight tabular-nums ${
+                    a.netProfit < 0 ? 'text-neg' : 'text-pos'
+                  }`}
+                >
+                  {formatCurrency(a.netProfit, currency)}
+                </p>
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                <Badge tone={a.netProfit < 0 ? 'neg' : 'pos'}>
+                  {a.netProfit < 0 ? t('In the red') : t('In the green')}
+                </Badge>
+                {a.profitMargin !== null && (
+                  <span className="text-xs text-muted tabular-nums">
+                    {t('Margin')} {formatNumber(a.profitMargin * PCT)}%
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Cost distribution bar */}
+            {a.totalExpenses > 0 && (
+              <div className="mt-4">
+                <div className="flex h-3 overflow-hidden rounded-full bg-surface2">
+                  {expenseBreakdown.map((d) => (
+                    <div
+                      key={d.category}
+                      style={{ width: `${(d.amount / a.totalExpenses) * PCT}%`, backgroundColor: d.color }}
+                    />
+                  ))}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                  {expenseBreakdown.map((d) => (
+                    <span key={d.category} className="inline-flex items-center gap-1.5">
+                      <span
+                        className="inline-block size-2 rounded-full"
+                        style={{ backgroundColor: d.color }}
+                      />
+                      {d.category} {formatCurrency(d.amount, currency)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
+
           {/* KPI Row */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 mt-4 animate-slide-up">
+          <div className="grid grid-cols-2 gap-3 mt-3 animate-slide-up">
             <Kpi
-              className="hover:scale-[1.02] transition-transform duration-300 spring"
-              label={t('Distance')}
-              value={distDisplay}
-              sub={a.fuelRecords > 0 ? `${a.fuelRecords} ${t('fuel records')}` : t('No fuel records')}
-              icon={ChevronDown}
-              tone="indigo"
-            />
-            <Kpi
-              className="hover:scale-[1.02] transition-transform duration-300 spring"
               label={t('Income')}
               value={formatCurrency(a.totalIncome, currency)}
               sub={t('Total earnings')}
               icon={ChevronUp}
-              tone="green"
+              tone="pos"
             />
             <Kpi
-              className="hover:scale-[1.02] transition-transform duration-300 spring"
               label={t('Expenses')}
               value={formatCurrency(a.totalExpenses, currency)}
               sub={`Fuel ${formatCurrency(a.totalFuel, currency)} · ${t('Maint')} ${formatCurrency(a.totalMaintenance, currency)}`}
               icon={ChevronDown}
-              tone="red"
+              tone="neg"
             />
             <Kpi
-              className="hover:scale-[1.02] transition-transform duration-300 spring"
-              label={t('Net Profit')}
-              value={formatCurrency(a.netProfit, currency)}
-              sub={
-                a.profitMargin === null
-                  ? t('No income')
-                  : `${t('Margin')} ${formatNumber(a.profitMargin * 100)}%`
-              }
-              icon={ChevronUp}
-              tone={a.netProfit >= 0 ? 'green' : 'amber'}
-            />
-            <Kpi
-              className="hover:scale-[1.02] transition-transform duration-300 spring"
               label={t('Cost/km')}
               value={a.costPerKm === null ? '—' : formatCurrency(a.costPerKm, currency)}
               sub={a.distanceKm === null ? t('Needs ≥2 fuel records') : undefined}
               icon={ChevronDown}
               tone="neutral"
             />
-          </div>
-
-          {/* Secondary KPI Row */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-3 animate-slide-up delay-75">
             <Kpi
-              className="hover:scale-[1.02] transition-transform duration-300 spring"
-              label={t('Income/km')}
-              value={a.incomePerKm === null ? '—' : formatCurrency(a.incomePerKm, currency)}
-              sub={a.distanceKm === null ? t('Needs ≥2 fuel records') : undefined}
-              icon={ChevronUp}
-              tone="blue"
-            />
-            <Kpi
-              className="hover:scale-[1.02] transition-transform duration-300 spring"
               label={t('Avg Consumption')}
               value={a.avgFuelLpm !== null ? `${formatNumber(a.avgFuelLpm)} ${t('L/100km')}` : '—'}
               sub={t('Full-tank method')}
               icon={ChevronDown}
-              tone="amber"
-            />
-            <Kpi
-              className="hover:scale-[1.02] transition-transform duration-300 spring"
-              label={t('Fuel Cost')}
-              value={formatCurrency(a.totalFuel, currency)}
-              sub={`${a.fuelRecords} ${t('fills')}`}
-              icon={ChevronDown}
-              tone="blue"
-            />
-            <Kpi
-              className="hover:scale-[1.02] transition-transform duration-300 spring"
-              label={t('Maintenance')}
-              value={formatCurrency(a.totalMaintenance, currency)}
-              sub={`${data!.maintenance.filter((m) => m.date >= periodStartIso(period)).length} ${t('services')}`}
-              icon={ChevronDown}
-              tone="amber"
+              tone="warn"
             />
           </div>
 
@@ -384,34 +367,24 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                       other: d.other,
                     }))}
                   >
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-zinc-200 dark:stroke-zinc-800" />
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-hair" />
                     <XAxis
                       dataKey="month"
-                      tickFormatter={(v) => {
-                        const [y, m] = v.split('-')
-                        return `${m}/${y.slice(2)}`
-                      }}
-                      tick={{ fill: 'currentColor', fontSize: 11 }}
+                      tickFormatter={monthLabel}
+                      tick={{ fill: 'currentColor', fontSize: TICK_FONT }}
                       axisLine={{ stroke: 'currentColor' }}
                       tickLine={false}
                     />
                     <YAxis
                       tickFormatter={(v) => formatCurrency(v, currency)}
-                      tick={{ fill: 'currentColor', fontSize: 11 }}
+                      tick={{ fill: 'currentColor', fontSize: TICK_FONT }}
                       axisLine={{ stroke: 'currentColor' }}
                       tickLine={false}
                     />
                     <Tooltip
                       formatter={(v: number) => [formatCurrency(v, currency), '']}
-                      labelFormatter={(v) => {
-                        const [y, m] = v.split('-')
-                        return `${m}/${y.slice(2)}`
-                      }}
-                      contentStyle={{
-                        backgroundColor: 'var(--card)',
-                        border: '1px solid var(--border)',
-                        borderRadius: '8px',
-                      }}
+                      labelFormatter={monthLabel}
+                      contentStyle={TOOLTIP_STYLE}
                     />
                     <Legend />
                     <Area
@@ -429,7 +402,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                       name={t('Fuel')}
                       fill={CHART_COLORS.fuel}
                       fillOpacity={0.6}
-                      radius={[4, 4, 0, 0]}
+                      radius={[BAR_RADIUS, BAR_RADIUS, 0, 0]}
                       className="animate-bar-grow"
                     />
                     <Bar
@@ -437,7 +410,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                       name={t('Maintenance')}
                       fill={CHART_COLORS.maintenance}
                       fillOpacity={0.6}
-                      radius={[4, 4, 0, 0]}
+                      radius={[BAR_RADIUS, BAR_RADIUS, 0, 0]}
                       className="animate-bar-grow"
                     />
                     <Bar
@@ -445,7 +418,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                       name={t('Other')}
                       fill={CHART_COLORS.other}
                       fillOpacity={0.6}
-                      radius={[4, 4, 0, 0]}
+                      radius={[BAR_RADIUS, BAR_RADIUS, 0, 0]}
                       className="animate-bar-grow"
                     />
                   </ComposedChart>
@@ -469,7 +442,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                       dataKey="amount"
                       nameKey="source"
                       label={({ source, percent }) =>
-                        `${source.charAt(0).toUpperCase() + source.slice(1)} ${(percent * 100).toFixed(0)}%`
+                        `${source.charAt(0).toUpperCase() + source.slice(1)} ${(percent * PCT).toFixed(0)}%`
                       }
                       labelLine={false}
                       className="animate-scale-in"
@@ -480,11 +453,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                     </Pie>
                     <Tooltip
                       formatter={(v: number) => [formatCurrency(v, currency), '']}
-                      contentStyle={{
-                        backgroundColor: 'var(--card)',
-                        border: '1px solid var(--border)',
-                        borderRadius: '8px',
-                      }}
+                      contentStyle={TOOLTIP_STYLE}
                     />
                     <Legend layout="vertical" align="right" verticalAlign="middle" />
                   </PieChart>
@@ -510,7 +479,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                       dataKey="amount"
                       nameKey="category"
                       label={({ category, percent }) =>
-                        `${category} ${(percent * 100).toFixed(0)}%`
+                        `${category} ${(percent * PCT).toFixed(0)}%`
                       }
                       labelLine={false}
                       className="animate-scale-in"
@@ -521,11 +490,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                     </Pie>
                     <Tooltip
                       formatter={(v: number) => [formatCurrency(v, currency), '']}
-                      contentStyle={{
-                        backgroundColor: 'var(--card)',
-                        border: '1px solid var(--border)',
-                        borderRadius: '8px',
-                      }}
+                      contentStyle={TOOLTIP_STYLE}
                     />
                     <Legend layout="vertical" align="right" verticalAlign="middle" />
                   </PieChart>
@@ -543,40 +508,30 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                       lpm: d.lpm,
                     }))}
                   >
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-zinc-200 dark:stroke-zinc-800" />
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-hair" />
                     <XAxis
                       dataKey="month"
-                      tickFormatter={(v) => {
-                        const [y, m] = v.split('-')
-                        return `${m}/${y.slice(2)}`
-                      }}
-                      tick={{ fill: 'currentColor', fontSize: 11 }}
+                      tickFormatter={monthLabel}
+                      tick={{ fill: 'currentColor', fontSize: TICK_FONT }}
                       axisLine={{ stroke: 'currentColor' }}
                       tickLine={false}
                     />
                     <YAxis
-                      tick={{ fill: 'currentColor', fontSize: 11 }}
+                      tick={{ fill: 'currentColor', fontSize: TICK_FONT }}
                       axisLine={{ stroke: 'currentColor' }}
                       tickLine={false}
                     />
                     <Tooltip
                       formatter={(v) => [typeof v === 'number' ? `${v.toFixed(1)} L/100km` : t('No data'), '']}
-                      labelFormatter={(v) => {
-                        const [y, m] = v.split('-')
-                        return `${m}/${y.slice(2)}`
-                      }}
-                      contentStyle={{
-                        backgroundColor: 'var(--card)',
-                        border: '1px solid var(--border)',
-                        borderRadius: '8px',
-                      }}
+                      labelFormatter={monthLabel}
+                      contentStyle={TOOLTIP_STYLE}
                     />
                     <Area
                       type="monotone"
                       dataKey="lpm"
                       name={t('L/100km')}
-                      stroke={CHART_COLORS.income}
-                      fill={CHART_COLORS.income}
+                      stroke={CHART_COLORS.fuel}
+                      fill={CHART_COLORS.fuel}
                       fillOpacity={0.15}
                       strokeWidth={2}
                       connectNulls={false}
@@ -601,34 +556,24 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                     other: d.other,
                   }))}
                 >
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-zinc-200 dark:stroke-zinc-800" />
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-hair" />
                   <XAxis
                     dataKey="month"
-                    tickFormatter={(v) => {
-                      const [y, m] = v.split('-')
-                      return `${m}/${y.slice(2)}`
-                    }}
-                    tick={{ fill: 'currentColor', fontSize: 11 }}
+                    tickFormatter={monthLabel}
+                    tick={{ fill: 'currentColor', fontSize: TICK_FONT }}
                     axisLine={{ stroke: 'currentColor' }}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={(v) => formatCurrency(v, currency)}
-                    tick={{ fill: 'currentColor', fontSize: 11 }}
+                    tick={{ fill: 'currentColor', fontSize: TICK_FONT }}
                     axisLine={{ stroke: 'currentColor' }}
                     tickLine={false}
                   />
                   <Tooltip
                     formatter={(v: number) => [formatCurrency(v, currency), '']}
-                    labelFormatter={(v) => {
-                      const [y, m] = v.split('-')
-                      return `${m}/${y.slice(2)}`
-                    }}
-                    contentStyle={{
-                      backgroundColor: 'var(--card)',
-                      border: '1px solid var(--border)',
-                      borderRadius: '8px',
-                    }}
+                    labelFormatter={monthLabel}
+                    contentStyle={TOOLTIP_STYLE}
                   />
                   <Legend />
                   <Bar
@@ -636,7 +581,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                     name={t('Fuel')}
                     fill={CHART_COLORS.fuel}
                     stackId="costs"
-                    radius={[4, 4, 0, 0]}
+                    radius={[BAR_RADIUS, BAR_RADIUS, 0, 0]}
                     className="animate-bar-grow"
                   />
                   <Bar
@@ -644,7 +589,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                     name={t('Maintenance')}
                     fill={CHART_COLORS.maintenance}
                     stackId="costs"
-                    radius={[4, 4, 0, 0]}
+                    radius={[BAR_RADIUS, BAR_RADIUS, 0, 0]}
                     className="animate-bar-grow"
                   />
                   <Bar
@@ -652,7 +597,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                     name={t('Other')}
                     fill={CHART_COLORS.other}
                     stackId="costs"
-                    radius={[4, 4, 0, 0]}
+                    radius={[BAR_RADIUS, BAR_RADIUS, 0, 0]}
                     className="animate-bar-grow"
                   />
                 </ComposedChart>
@@ -665,71 +610,71 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             <CardHeader title={t('Period Summary')} subtitle={`${t(labelFor(period))} · ${vehicle.name}`} />
             <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Total Income')}</div>
-                <div className="text-lg font-semibold tabular-nums text-green-600 dark:text-green-400">
+                <div className="text-xs text-muted">{t('Total Income')}</div>
+                <div className="text-lg font-semibold tabular-nums text-pos">
                   {formatCurrency(a.totalIncome, currency)}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Fuel Expenses')}</div>
-                <div className="text-lg font-semibold tabular-nums text-blue-600 dark:text-blue-400">
+                <div className="text-xs text-muted">{t('Fuel Expenses')}</div>
+                <div className="text-lg font-semibold tabular-nums text-accent">
                   {formatCurrency(a.totalFuel, currency)}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Maintenance')}</div>
-                <div className="text-lg font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                <div className="text-xs text-muted">{t('Maintenance')}</div>
+                <div className="text-lg font-semibold tabular-nums text-warn">
                   {formatCurrency(a.totalMaintenance, currency)}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Other Expenses')}</div>
-                <div className="text-lg font-semibold tabular-nums text-red-600 dark:text-red-400">
+                <div className="text-xs text-muted">{t('Other Expenses')}</div>
+                <div className="text-lg font-semibold tabular-nums text-neg">
                   {formatCurrency(a.totalManualExpenses, currency)}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Total Expenses')}</div>
-                <div className="text-lg font-semibold tabular-nums text-red-600 dark:text-red-400">
+                <div className="text-xs text-muted">{t('Total Expenses')}</div>
+                <div className="text-lg font-semibold tabular-nums text-neg">
                   {formatCurrency(a.totalExpenses, currency)}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Net Profit')}</div>
+                <div className="text-xs text-muted">{t('Net Profit')}</div>
                 <div className="text-lg font-semibold tabular-nums">
                   {formatCurrency(a.netProfit, currency)}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Margin')}</div>
+                <div className="text-xs text-muted">{t('Margin')}</div>
                 <div className="text-lg font-semibold tabular-nums">
-                  {a.profitMargin === null ? '—' : `${formatNumber(a.profitMargin * 100)}%`}
+                  {a.profitMargin === null ? '—' : `${formatNumber(a.profitMargin * PCT)}%`}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Distance')}</div>
+                <div className="text-xs text-muted">{t('Distance')}</div>
                 <div className="text-lg font-semibold tabular-nums">{distDisplay}</div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Cost/km')}</div>
+                <div className="text-xs text-muted">{t('Cost/km')}</div>
                 <div className="text-lg font-semibold tabular-nums">
                   {a.costPerKm === null ? '—' : formatCurrency(a.costPerKm, currency)}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Income/km')}</div>
+                <div className="text-xs text-muted">{t('Income/km')}</div>
                 <div className="text-lg font-semibold tabular-nums">
                   {a.incomePerKm === null ? '—' : formatCurrency(a.incomePerKm, currency)}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Avg Consumption')}</div>
+                <div className="text-xs text-muted">{t('Avg Consumption')}</div>
                 <div className="text-lg font-semibold tabular-nums">
                   {a.avgFuelLpm !== null ? `${formatNumber(a.avgFuelLpm)} ${t('L/100km')}` : '—'}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">{t('Fuel Records')}</div>
+                <div className="text-xs text-muted">{t('Fuel Records')}</div>
                 <div className="text-lg font-semibold tabular-nums">{a.fuelRecords}</div>
               </div>
             </div>

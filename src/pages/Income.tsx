@@ -23,7 +23,11 @@ import {
 import { INCOME_SOURCES, incomeLabel } from '../lib/catalog'
 import { downloadCsv, downloadXlsx } from '../lib/exporters'
 import { formatCurrency, formatNumber, formatDate, todayISO } from '../lib/format'
+import { distanceDriven, inPeriod, periodStartIso } from '../lib/calc'
 import type { IncomeRecord, IncomeSource, PeriodKey } from '../lib/types'
+
+// Warn when there are fewer than ~1 income record per 100 km driven.
+const KM_PER_INCOME_RECORD = 100
 
 const PERIODS: { key: PeriodKey; label: string }[] = [
   { key: '1m', label: '1 month' },
@@ -33,14 +37,13 @@ const PERIODS: { key: PeriodKey; label: string }[] = [
   { key: 'all', label: 'All time' },
 ]
 
-const labelFor = (p: PeriodKey) => PERIODS.find((x) => x.key === p)?.label ?? p
-
 export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const {
     activeVehicle,
     settings,
     loading,
     incomeFor,
+    fuelFor,
     addIncome,
     updateIncome,
     deleteIncome,
@@ -70,16 +73,21 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const records = useMemo(() => incomeFor(vehicleId), [incomeFor, vehicleId])
 
   const recordsInPeriod = useMemo(() => {
-    let fromIso: string
-    if (period === 'all') {
-      fromIso = '0001-01-01'
-    } else {
-      const from = new Date()
-      from.setMonth(from.getMonth() - (period === '1m' ? 1 : period === '3m' ? 3 : period === '6m' ? 6 : 12))
-      fromIso = from.toISOString().split('T')[0]
-    }
-    return records.filter((r) => r.date >= fromIso && r.date <= todayISO())
+    const from = periodStartIso(period)
+    return records.filter((r) => inPeriod(r.date, from))
   }, [records, period])
+
+  // Distance driven in the period (0 when fewer than 2 fuel records)
+  const distanceKm = useMemo(
+    () => distanceDriven(fuelFor(vehicleId), periodStartIso(period)),
+    [fuelFor, vehicleId, period]
+  )
+
+  // Sparse-entry rule: fewer than ~1 record per 100 km driven.
+  const recordsInPeriodCount = recordsInPeriod.length
+  const expectedRecords = Math.ceil(distanceKm / KM_PER_INCOME_RECORD)
+  const isSparse =
+    distanceKm > 0 && recordsInPeriodCount < expectedRecords
 
   const recordsBySource = useMemo(() => {
     const map = new Map<IncomeSource, IncomeRecord[]>()
@@ -217,8 +225,8 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   return (
     <>
       <PageHeader
-        title="Income"
-        subtitle={`Earnings for ${activeVehicle.name} · ${periodLabel(period)}`}
+        title={t('Income')}
+        subtitle={`${t('Earnings for')} ${activeVehicle.name} · ${periodLabel(period)}`}
         actions={
           <>
             <Tabs tabs={periodTabs} value={period} onChange={(k) => setPeriod(k as PeriodKey)} />
@@ -235,27 +243,52 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi
-          label={t('Total income')}
-          value={formatCurrency(totalIncome, currency)}
-          sub={`${recordsInPeriod.length} records in period`}
-          icon={Wallet}
-          tone="green"
-        />
+      {/* Hero — total income for the period */}
+      <Card className="animate-slide-up">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs text-muted">
+              {t('Income earned')} · {periodLabel(period)}
+            </p>
+            <p className="mt-1 text-4xl font-display font-extrabold tracking-tight tabular-nums text-pos">
+              {formatCurrency(totalIncome, currency)}
+            </p>
+          </div>
+          <div className="flex flex-col items-end gap-1 text-end text-xs text-muted">
+            <span className="tabular-nums">
+              {formatNumber(recordsInPeriodCount)} {t('records logged')}
+            </span>
+            {distanceKm > 0 && (
+              <span className="tabular-nums">
+                {formatNumber(distanceKm)} {t('km driven')}
+              </span>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      {isSparse && (
+        <div className="mt-3 rounded-card bg-warnSoft px-4 py-3 text-sm font-medium text-warn">
+          {t('Low income logging')} · {formatNumber(distanceKm)} {t('km driven')} ·{' '}
+          {formatNumber(recordsInPeriodCount)} {t('records')}
+        </div>
+      )}
+
+      {/* Per-source breakdown */}
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi
           label={t('Uber')}
           value={formatCurrency(totalsBySource.get('uber') ?? 0, currency)}
-          sub={`${(recordsBySource.get('uber') ?? []).length} rides`}
+          sub={`${(recordsBySource.get('uber') ?? []).length} ${t('rides')}`}
           icon={ArrowUpRight}
-          tone="blue"
+          tone="accent"
         />
         <Kpi
           label={t('InDrive')}
           value={formatCurrency(totalsBySource.get('indrive') ?? 0, currency)}
-          sub={`${(recordsBySource.get('indrive') ?? []).length} rides`}
+          sub={`${(recordsBySource.get('indrive') ?? []).length} ${t('rides')}`}
           icon={ArrowUpRight}
-          tone="indigo"
+          tone="neutral"
         />
         <Kpi
           label={t('Other sources')}
@@ -269,15 +302,16 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
           }
           sub={t('Freelance + Delivery + Other')}
           icon={ArrowUpRight}
-          tone="amber"
+          tone="warn"
         />
       </div>
 
-      {loading ? (
+      {loading && (
         <Card className="mt-4">
-          <div className="py-6 text-center text-sm text-zinc-500">{t('Loading income records…')}</div>
+          <div className="py-6 text-center text-sm text-muted">{t('Loading income records…')}</div>
         </Card>
-      ) : recordsInPeriod.length === 0 ? (
+      )}
+      {!loading && recordsInPeriod.length === 0 && (
         <EmptyState
           className="mt-4"
           icon={Wallet}
@@ -289,11 +323,12 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             </Button>
           }
         />
-      ) : (
+      )}
+      {!loading && recordsInPeriod.length > 0 && (
         <Card className="mt-4 overflow-hidden p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+              <thead className="border-b border-hair bg-surface2 text-xs font-semibold uppercase tracking-wider text-muted">
                 <tr>
                   <th className="px-4 py-3">{t('Date')}</th>
                   <th className="px-4 py-3">{t('Source')}</th>
@@ -303,7 +338,7 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                   <th className="px-4 py-3 text-right">{t('Actions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+              <tbody className="divide-y divide-hair">
                 {recordsInPeriod
                   .slice()
                   .sort((a, b) => {
@@ -314,21 +349,21 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                   .map((r) => (
                     <tr
                       key={r.id}
-                      className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors"
+                      className="hover:bg-surface2/50 transition-colors"
                     >
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
                         {formatDate(r.date)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        <Badge tone="blue">{incomeLabel(r.source)}</Badge>
+                        <Badge tone="accent">{incomeLabel(r.source)}</Badge>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-zinc-700 dark:text-zinc-300">
+                      <td className="whitespace-nowrap px-4 py-3 text-muted">
                         {r.description}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-green-600 dark:text-green-400">
+                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-pos">
                         {formatCurrency(r.amount, currency)}
                       </td>
-                      <td className="px-4 py-3 text-xs text-zinc-500 dark:text-zinc-500 truncate max-w-[150px]">
+                      <td className="px-4 py-3 text-xs text-faint truncate max-w-[150px]">
                         {r.notes || '—'}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -339,7 +374,7 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                             onClick={() => openEdit(r)}
                             title={t('Edit record')}
                           >
-                            <Edit2 className="size-3.5 text-zinc-500" />
+                            <Edit2 className="size-3.5 text-muted" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -347,7 +382,7 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                             onClick={() => setDeletingId(r.id)}
                             title={t('Delete record')}
                           >
-                            <Trash2 className="size-3.5 text-rose-500" />
+                            <Trash2 className="size-3.5 text-neg" />
                           </Button>
                         </div>
                       </td>
@@ -370,15 +405,15 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             return (
               <div
                 key={s.value}
-                className="flex items-center justify-between gap-4 p-3 bg-zinc-50/50 dark:bg-zinc-900/50 rounded-lg"
+                className="flex items-center justify-between gap-4 p-3 rounded-cardsm bg-surface2/50"
               >
                 <div className="flex items-center gap-3">
-                  <Badge tone="blue">{s.label}</Badge>
-                  <span className="text-sm text-zinc-500 dark:text-zinc-400">
+                  <Badge tone="accent">{s.label}</Badge>
+                  <span className="text-sm text-muted">
                     {srcRecords.length} {t('record')}{srcRecords.length !== 1 ? 's' : ''}
                   </span>
                 </div>
-                <div className="font-semibold tabular-nums text-green-600 dark:text-green-400">
+                <div className="font-semibold tabular-nums text-pos">
                   {formatCurrency(srcTotal, currency)}
                 </div>
               </div>

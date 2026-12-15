@@ -2,36 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---------- Design Token Vars (Precision Dark §5.1) ---------- */
+/* ---------- Design Token Vars ("Am I making money?" concept) ---------- */
 :root {
-  --bg: #0b0d11;
-  --surface: #0e1015;
-  --surface-2: #12151b;
-  --hair: #1e232b;
-  --text: #e7eaf0;
-  --muted: #8a92a3;
-  --faint: #565e6f;
-  --accent: #4f8df7;
-  --accent-soft: rgba(79, 141, 247, 0.15);
-  --pos: #3ecf8f;
-  --neg: #ff7a6b;
-  --warn: #f5b84e;
+  /* dark */
+  --bg: #121316;
+  --surface: #1c1e23;
+  --surface-2: #23262c;
+  --hair: #2a2e35;
+  --text: #f2f1ed;
+  --muted: #a3a7af;
+  --faint: #7a8090;
+  --accent: #6e9fea;
+  --accent-soft: rgba(110, 159, 234, 0.15);
+  --pos: #4cc98a;
+  --pos-soft: rgba(76, 201, 138, 0.15);
+  --neg: #f0766b;
+  --neg-soft: rgba(240, 118, 107, 0.15);
+  --warn: #e8b878;
+  --warn-soft: rgba(232, 184, 120, 0.14);
+  --fuel: #6e9fea;
+  --fuel-soft: rgba(110, 159, 234, 0.15);
+  --maint: #e39a45;
+  --maint-soft: rgba(227, 154, 69, 0.15);
+  --maint-ink: #f0a860;
 }
 
 /* Light theme override (when .dark is off) */
 :root:not(.dark) {
-  --bg: #f6f7f9;
+  --bg: #f6f5f1;
   --surface: #ffffff;
-  --surface-2: #f2f3f6;
-  --hair: #e6e8ee;
-  --text: #161a20;
-  --muted: #5c6472;
-  --faint: #9aa2b1;
-  --accent: #2f6fe6;
-  --accent-soft: rgba(47, 111, 230, 0.10);
-  --pos: #17a566;
-  --neg: #e2503f;
-  --warn: #c98a1a;
+  --surface-2: #f0eee8;
+  --hair: #eceae4;
+  --text: #16181d;
+  --muted: #555a63;
+  --faint: #8a8f98;
+  --accent: #1f5fbf;
+  --accent-soft: rgba(31, 95, 191, 0.1);
+  --pos: #17734a;
+  --pos-soft: #ddf3e7;
+  --neg: #b3261e;
+  --neg-soft: #fce4e2;
+  --warn: #5c3300;
+  --warn-soft: #fff1dc;
+  --fuel: #1f5fbf;
+  --fuel-soft: rgba(31, 95, 191, 0.1);
+  --maint: #c25e00;
+  --maint-soft: rgba(194, 94, 0, 0.1);
+  --maint-ink: #a04f00;
 }
 
 /* Print override: force white-on-black in dark mode */

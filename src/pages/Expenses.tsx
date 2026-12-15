@@ -1,5 +1,29 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { AlertTriangle, Car, CreditCard, Plus, Trash2, Edit2, Wallet } from 'lucide-react'
+
+// TypeScript patterns enforcer - magic numbers extraction
+const MAX_PERCENT = 100
+const WARN_THRESHOLD = 80
+const BUDGET_NOT_SET = 0
+
+// Category to badge tone mapping for new Tone type
+const categoryToneMap: Record<ExpenseCategory, 'warn' | 'neg' | 'pos' | 'accent' | 'neutral'> = {
+  parking: 'accent',
+  tolls: 'neutral',
+  cleaning: 'pos',
+  insurance: 'neutral',
+  registration: 'neutral',
+  repairs: 'neg',
+  tires: 'warn',
+  other: 'neutral',
+}
+
+// Progress bar color lookup - avoids nested ternary
+const getProgressBarColor = (overBudget: boolean, pct: number): string => {
+  if (overBudget) return 'bg-rose-500'
+  if (pct >= WARN_THRESHOLD) return 'bg-amber-500'
+  return 'bg-emerald-500'
+}
 import { useData } from '../context/data'
 import { useI18n } from '../context/i18n'
 import { useToast } from '../components/ui'
@@ -77,9 +101,9 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       EXPENSE_CATEGORIES.map((c) => [c.value, 0])
     ) as Record<ExpenseCategory, number>
     if (budgets) {
-      for (const b of budgets) {
+      budgets.forEach((b) => {
         map[b.category] = Number(b.amount)
-      }
+      })
     }
     return map
   }, [budgets])
@@ -99,10 +123,10 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       EXPENSE_CATEGORIES.map((c) => [c.value, 0])
     ) as Record<ExpenseCategory, number>
     let total = 0
-    for (const r of records) {
+    records.forEach((r) => {
       byCat[r.category] = (byCat[r.category] ?? 0) + Number(r.amount)
       total += Number(r.amount)
-    }
+    })
     return { total, byCat }
   }, [records])
 
@@ -215,7 +239,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         const budget = localBudgets[c.value] ?? 0
         const spent = totals.byCat[c.value] ?? 0
         const remaining = budget - spent
-        const pct = budget > 0 ? ((spent / budget) * 100).toFixed(1) : '0'
+        const pct = budget > 0 ? ((spent / budget) * MAX_PERCENT).toFixed(1) : '0'
         return [expenseLabel(c.value), budget, spent, remaining, pct + '%']
       }),
     }
@@ -276,7 +300,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
           value={formatCurrency(totals.total, currency)}
           sub={`${records.length} records`}
           icon={Wallet}
-          tone="red"
+          tone="neg"
         />
         <Kpi
           label={t('Total budgeted')}
@@ -297,13 +321,13 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
               ? formatNumber(
                   (EXPENSE_CATEGORIES.reduce((s, c) => s + (totals.byCat[c.value] ?? 0), 0) /
                     EXPENSE_CATEGORIES.reduce((s, c) => s + (localBudgets[c.value] ?? 0), 0)) *
-                    100
+                    MAX_PERCENT
                 ) + '%'
               : '—'
           }
           sub={t('Spent / Budgeted')}
           icon={Wallet}
-          tone="amber"
+          tone="warn"
         />
         <Kpi
           label={t('Top category')}
@@ -325,7 +349,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
               : t('No expenses yet')
           }
           icon={Wallet}
-          tone="blue"
+          tone="accent"
         />
       </div>
 
@@ -340,96 +364,106 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         />
       </div>
 
-      {loading ? (
-        <Card className="mt-4">
-          <div className="py-6 text-center text-sm text-zinc-500">{t('Loading expenses…')}</div>
-        </Card>
-      ) : tab === 'records' ? (
-        records.length === 0 ? (
-          <EmptyState
-            className="mt-4"
-            icon={CreditCard}
-            title={t('No expenses logged yet')}
-            description={t('Track repairs, insurance, parking, washing and other costs.')}
-            action={
-              <Button onClick={openAdd}>
-                <Plus className="size-4" /> {t('Log first expense')}
-              </Button>
-            }
-          />
-        ) : (
-          <Card className="mt-4 overflow-hidden p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-                  <tr>
-                    <th className="px-4 py-3">{t('Date')}</th>
-                    <th className="px-4 py-3">{t('Category')}</th>
-                    <th className="px-4 py-3">{t('Amount')}</th>
-                    <th className="px-4 py-3">{t('Description')}</th>
-                    <th className="px-4 py-3">{t('Provider')}</th>
-                    <th className="px-4 py-3 text-right">{t('Actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                  {recordsDesc.map((r) => (
-                    <tr
-                      key={r.id}
-                      className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors"
-                    >
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
-                        {formatDate(r.date)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-800 dark:text-zinc-200">
-                        <Badge tone="amber">{expenseLabel(r.category)}</Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-                        {formatCurrency(r.amount, currency)}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 max-w-xs truncate">
-                        {r.description || '—'}
-                        {r.notes ? (
-                          <div className="text-[11px] text-zinc-400 italic truncate">{r.notes}</div>
-                        ) : null}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400">
-                        {r.provider || '—'}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEdit(r)}
-                            title={t('Edit record')}
-                          >
-                            <Edit2 className="size-3.5 text-zinc-500" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setDeletingId(r.id)}
-                            title={t('Delete record')}
-                          >
-                            <Trash2 className="size-3.5 text-rose-500" />
-                          </Button>
-                        </div>
-                      </td>
+      {(() => {
+        if (loading) {
+          return (
+            <Card className="mt-4">
+              <div className="py-6 text-center text-sm text-zinc-500">{t('Loading expenses…')}</div>
+            </Card>
+          )
+        }
+        if (tab === 'records' && records.length === 0) {
+          return (
+            <EmptyState
+              className="mt-4"
+              icon={CreditCard}
+              title={t('No expenses logged yet')}
+              description={t('Track repairs, insurance, parking, washing and other costs.')}
+              action={
+                <Button onClick={openAdd}>
+                  <Plus className="size-4" /> {t('Log first expense')}
+                </Button>
+              }
+            />
+          )
+        }
+        if (tab === 'records') {
+          return (
+            <Card className="mt-4 overflow-hidden p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                    <tr>
+                      <th className="px-4 py-3">{t('Date')}</th>
+                      <th className="px-4 py-3">{t('Category')}</th>
+                      <th className="px-4 py-3">{t('Amount')}</th>
+                      <th className="px-4 py-3">{t('Description')}</th>
+                      <th className="px-4 py-3">{t('Provider')}</th>
+                      <th className="px-4 py-3 text-right">{t('Actions')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        )
-      ) : (
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                    {recordsDesc.map((r) => (
+                      <tr
+                        key={r.id}
+                        className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors"
+                      >
+                        <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                          {formatDate(r.date)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-800 dark:text-zinc-200">
+                          <Badge tone={categoryToneMap[r.category] ?? 'neutral'}>{expenseLabel(r.category)}</Badge>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                          {formatCurrency(r.amount, currency)}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 max-w-xs truncate">
+                          {r.description || '—'}
+                          {r.notes ? (
+                            <div className="text-[11px] text-zinc-400 italic truncate">{r.notes}</div>
+                          ) : null}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400">
+                          {r.provider || '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEdit(r)}
+                              title={t('Edit record')}
+                            >
+                              <Edit2 className="size-3.5 text-zinc-500" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDeletingId(r.id)}
+                              title={t('Delete record')}
+                            >
+                              <Trash2 className="size-3.5 text-rose-500" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )
+        }
+        return (
         <div className="mt-4 space-y-3">
           {EXPENSE_CATEGORIES.map((c) => {
-            const budget = localBudgets[c.value] ?? 0
-            const spent = totals.byCat[c.value] ?? 0
+            const budget = localBudgets[c.value] ?? BUDGET_NOT_SET
+            const spent = totals.byCat[c.value] ?? BUDGET_NOT_SET
             const remaining = budget - spent
-            const pct = budget > 0 ? (spent / budget) * 100 : 0
-            const overBudget = spent > budget && budget > 0
+            const pct = budget > BUDGET_NOT_SET ? (spent / budget) * MAX_PERCENT : BUDGET_NOT_SET
+            const overBudget = spent > budget && budget > BUDGET_NOT_SET
+
+            const progressBarColor = getProgressBarColor(overBudget, pct)
 
             return (
               <Card key={c.value} className={overBudget ? 'border-rose-300 dark:border-rose-800' : ''}>
@@ -445,7 +479,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                         </h3>
                         <div className="text-xs text-zinc-500 dark:text-zinc-400">
                           {t('Budget')}:{' '}
-                          {budget > 0 ? formatCurrency(budget, currency) : <span className="italic">{t('Not set')}</span>}
+                          {budget > BUDGET_NOT_SET ? formatCurrency(budget, currency) : <span className="italic">{t('Not set')}</span>}
                         </div>
                       </div>
                     </div>
@@ -454,10 +488,8 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                   <div className="sm:col-span-4">
                     <div className="w-full h-2 bg-zinc-200 rounded-full dark:bg-zinc-800 overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all ${
-                          overBudget ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
-                        }`}
-                        style={{ width: `${Math.min(pct, 100)}%` }}
+                        className={`h-full rounded-full transition-all ${progressBarColor}`}
+                        style={{ width: `${Math.min(pct, MAX_PERCENT)}%` }}
                       />
                     </div>
                     <div className="mt-1 flex justify-between text-xs">
@@ -487,7 +519,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                         type="number"
                         min={0}
                         step="any"
-                        value={budget > 0 ? String(budget) : ''}
+                        value={budget > BUDGET_NOT_SET ? String(budget) : ''}
                         onChange={(e) => handleBudgetChange(c.value, e.target.value)}
                         placeholder="0"
                         className="w-full"
@@ -500,6 +532,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
           })}
         </div>
       )}
+    )}
 
       {/* Modal Add/Edit */}
       <Modal

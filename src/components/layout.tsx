@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   BarChart3,
   Car,
@@ -8,11 +8,14 @@ import {
   LayoutDashboard,
   LogOut,
   Moon,
+  MoreHorizontal,
   Plus,
   Receipt,
   Settings,
+  Sparkles,
   Sun,
   Wrench,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { clsx } from 'clsx'
@@ -38,9 +41,14 @@ const NAV: NavItem[] = [
   { key: 'expenses', label: 'Expenses', icon: CreditCard },
   { key: 'income', label: 'Income', icon: Receipt },
   { key: 'reports', label: 'Reports', icon: BarChart3 },
+  { key: 'chat', label: 'Chat', icon: Sparkles },
   { key: 'vehicles', label: 'Vehicles', icon: Car },
   { key: 'settings', label: 'Settings', icon: Settings },
 ]
+
+/* 5-tab bottom nav on mobile; "More" opens a sheet with the rest */
+const TABS: NavItem[] = [NAV[0], NAV[1], NAV[4], NAV[5]]
+const MORE: NavItem[] = [NAV[2], NAV[3], NAV[6], NAV[7], NAV[8]]
 
 export function Layout({
   view,
@@ -58,6 +66,7 @@ export function Layout({
   const { signOut } = useAuth()
   const { vehicles, activeVehicle, setActiveVehicleId, settings } = useData()
   const { toast } = useToast()
+  const [moreOpen, setMoreOpen] = useState(false)
 
   const unit = settings?.distance_unit ?? 'km'
 
@@ -66,168 +75,239 @@ export function Layout({
     toast(t('Signed out'), 'info')
   }
 
+  const go = (v: View) => {
+    setMoreOpen(false)
+    onView(v)
+  }
+
+  const moreActive = MORE.some((m) => m.key === view)
+
+  const vehicleSelect = (cls: string) =>
+    vehicles.length === 0 ? (
+      <button
+        onClick={onAddVehicle}
+        className={clsx('flex items-center gap-1.5 rounded-pill border border-dashed border-hair text-xs text-muted transition hover:border-accent hover:text-accent', cls)}
+      >
+        <Plus className="size-3.5" /> {t('Add your first vehicle')}
+      </button>
+    ) : (
+      <select
+        value={activeVehicle?.id ?? ''}
+        onChange={(e) => setActiveVehicleId(e.target.value || null)}
+        aria-label={t('Active vehicle')}
+        className={cls}
+      >
+        {vehicles.map((v) => (
+          <option key={v.id} value={v.id}>
+            {v.name}
+            {v.plate ? ` · ${v.plate}` : ''}
+          </option>
+        ))}
+      </select>
+    )
+
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh bg-bg">
       {/* Desktop sidebar */}
-      <aside className="no-print fixed inset-y-0 start-0 z-30 hidden w-60 flex-col border-e border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 md:flex">
+      <aside className="no-print fixed inset-y-0 start-0 z-30 hidden w-60 flex-col border-e border-hair bg-surface md:flex">
         <div className="flex items-center gap-2.5 px-5 pt-5 pb-4">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-600/30">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-ink text-bg">
             <Car className="size-5" />
           </div>
           <div>
-            <div className="text-sm font-bold tracking-tight">Car Log</div>
-            <div className="text-[10px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-              Cloud
-            </div>
+            <div className="text-sm font-bold tracking-tight text-ink">Car Log</div>
+            <div className="text-[10px] uppercase tracking-wider text-faint">Cloud</div>
           </div>
         </div>
 
         {/* Active vehicle picker */}
         <div className="px-4 pb-3">
-          <label className="mb-1 block px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+          <label className="mb-1 block px-1 text-[10px] font-semibold uppercase tracking-wider text-faint">
             {t('Active vehicle')}
           </label>
-          {vehicles.length === 0 ? (
-            <button
-              onClick={onAddVehicle}
-              className="flex w-full items-center gap-2 rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-xs text-zinc-500 transition hover:border-indigo-400 hover:text-indigo-500 dark:border-zinc-700 dark:hover:border-indigo-500"
-            >
-              <Plus className="size-3.5" /> {t('Add your first vehicle')}
-            </button>
-          ) : (
-            <select
-              value={activeVehicle?.id ?? ''}
-              onChange={(e) => setActiveVehicleId(e.target.value || null)}
-              className="field h-9 cursor-pointer text-xs"
-            >
-              {vehicles.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                  {v.plate ? ` · ${v.plate}` : ''}
-                </option>
-              ))}
-            </select>
+          {vehicleSelect(
+            'w-full cursor-pointer rounded-pill border border-hair bg-surface px-3 py-2 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent',
           )}
           {activeVehicle ? (
-            <div className="mt-1.5 px-1 text-[10px] tabular-nums text-zinc-400 dark:text-zinc-500">
+            <div className="mt-1.5 px-1 text-[10px] tabular-nums text-faint">
               {displayDistance(Number(activeVehicle.current_odometer), unit)}{' '}
               {unitLabel(unit)} {t('total')}
             </div>
           ) : null}
         </div>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-3" aria-label={t('Main')}>
           {NAV.map((n) => {
             const active = view === n.key
             return (
               <button
                 key={n.key}
                 onClick={() => onView(n.key)}
+                aria-current={active ? 'page' : undefined}
                 className={clsx(
-                  'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition',
+                  'flex min-h-11 w-full items-center gap-2.5 rounded-pill px-3 text-sm transition',
                   active
-                    ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
-                    : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900',
+                    ? 'bg-surface2 font-bold text-ink'
+                    : 'font-medium text-muted hover:bg-surface2',
                 )}
               >
-                <n.icon className="size-4" />
+                <n.icon className="size-4" aria-hidden />
                 {t(n.label)}
               </button>
             )
           })}
         </nav>
 
-        <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-              title={t('Language')}
-              className="flex size-9 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-            >
-              <Languages className="size-4" />
-            </button>
-            <button
-              onClick={toggle}
-              title={theme === 'dark' ? t('Switch to light') : t('Switch to dark')}
-              className="flex size-9 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-            >
-              {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
-            </button>
-            <button
-              onClick={signOutNow}
-              title={t('Sign out')}
-              className="flex size-9 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-            >
-              <LogOut className="size-4" />
-            </button>
-          </div>
+        <div className="flex items-center gap-1 border-t border-hair p-3">
+          <button
+            onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+            title={t('Language')}
+            aria-label={t('Language')}
+            className="flex size-9 items-center justify-center rounded-pill text-muted transition hover:bg-surface2 focus-visible:ring-2 focus-visible:ring-accent outline-none"
+          >
+            <Languages className="size-4" />
+          </button>
+          <button
+            onClick={toggle}
+            title={theme === 'dark' ? t('Switch to light') : t('Switch to dark')}
+            aria-label={theme === 'dark' ? t('Switch to light') : t('Switch to dark')}
+            className="flex size-9 items-center justify-center rounded-pill text-muted transition hover:bg-surface2 focus-visible:ring-2 focus-visible:ring-accent outline-none"
+          >
+            {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </button>
+          <button
+            onClick={signOutNow}
+            title={t('Sign out')}
+            aria-label={t('Sign out')}
+            className="flex size-9 items-center justify-center rounded-pill text-muted transition hover:bg-surface2 focus-visible:ring-2 focus-visible:ring-accent outline-none"
+          >
+            <LogOut className="size-4" />
+          </button>
         </div>
       </aside>
 
       {/* Mobile top bar */}
-      <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90 md:hidden">
-        <div className="flex items-center gap-2">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+      <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-hair bg-bg/90 px-5 py-3 backdrop-blur md:hidden">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink text-bg">
             <Car className="size-4" />
           </div>
-          <span className="text-sm font-bold">Car Log</span>
+          <span className="truncate text-sm font-bold text-ink">Car Log</span>
         </div>
-        {vehicles.length > 0 ? (
-          <select
-            value={activeVehicle?.id ?? ''}
-            onChange={(e) => setActiveVehicleId(e.target.value || null)}
-            className="field h-8 max-w-40 cursor-pointer text-xs"
-          >
-            {vehicles.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-        ) : (
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="min-w-0 max-w-44">
+            {vehicleSelect('w-full cursor-pointer truncate rounded-pill border border-hair bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent')}
+          </div>
           <button
-            onClick={onAddVehicle}
-            className="rounded-lg border border-dashed border-zinc-300 px-2.5 py-1.5 text-xs text-zinc-500 dark:border-zinc-700"
+            onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+            aria-label={t('Language')}
+            className="flex size-9 shrink-0 items-center justify-center rounded-pill text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {t('+ Vehicle')}
+            <Languages className="size-4" />
           </button>
-        )}
+          <button
+            onClick={toggle}
+            aria-label={theme === 'dark' ? t('Switch to light') : t('Switch to dark')}
+            className="flex size-9 shrink-0 items-center justify-center rounded-pill text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </button>
+        </div>
       </header>
 
       <main className="md:ps-60">
-        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 md:py-8">
+        <div className="mx-auto max-w-3xl px-5 py-5 md:py-8">
           <ReminderBanner />
           {children}
         </div>
       </main>
 
-      {/* Mobile bottom nav */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95 md:hidden">
-        <div className="grid grid-cols-8">
-          {NAV.map((n) => {
-            const active = view === n.key
-            return (
+      {/* Mobile "More" sheet */}
+      {moreOpen ? (
+        <div className="no-print fixed inset-0 z-40 md:hidden" role="dialog" aria-modal aria-label={t('More')}>
+          <button
+            className="absolute inset-0 bg-ink/40"
+            onClick={() => setMoreOpen(false)}
+            aria-label={t('Close')}
+          />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-card bg-surface p-5 pb-2 shadow-2xl animate-slide-up">
+            <div className="mx-auto mb-3 size-1.5 rounded-full bg-hair" aria-hidden />
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm font-bold text-ink">{t('More')}</span>
               <button
-                key={n.key}
-                onClick={() => onView(n.key)}
-                aria-label={t(n.label)}
-                className={clsx(
-                  'flex flex-col items-center gap-0.5 py-2 text-[9px] font-medium transition',
-                  active
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'text-zinc-400 dark:text-zinc-500',
-                )}
+                onClick={() => setMoreOpen(false)}
+                aria-label={t('Close')}
+                className="flex size-9 items-center justify-center rounded-pill text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                <n.icon className="size-4.5" />
-                {t(n.label)}
+                <X className="size-4" />
               </button>
-            )
-          })}
+            </div>
+            {vehicles.length > 0 ? (
+              <div className="mb-2">
+                {vehicleSelect('w-full cursor-pointer rounded-pill border border-hair bg-surface px-3 py-2 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent')}
+              </div>
+            ) : null}
+            <div className="grid grid-cols-2 gap-2">
+              {MORE.map((n) => {
+                const active = view === n.key
+                return (
+                  <button
+                    key={n.key}
+                    onClick={() => go(n.key)}
+                    className={clsx(
+                      'flex min-h-11 items-center gap-2.5 rounded-pill px-3.5 text-sm transition',
+                      active ? 'bg-surface2 font-bold text-ink' : 'border border-hair font-medium text-muted',
+                    )}
+                  >
+                    <n.icon className="size-4" aria-hidden />
+                    {t(n.label)}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>
+      ) : null}
+
+      {/* Mobile bottom nav: 5 tabs */}
+      <nav
+        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-hair bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        aria-label={t('Main')}
+      >
+        {TABS.map((n) => {
+          const active = view === n.key
+          return (
+            <button
+              key={n.key}
+              onClick={() => go(n.key)}
+              aria-current={active ? 'page' : undefined}
+              className={clsx(
+                'relative flex min-h-[52px] flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10px] transition',
+                active ? 'font-bold text-ink' : 'font-medium text-muted',
+              )}
+            >
+              {active ? <span className="absolute inset-x-6 top-0 h-[3px] rounded-b bg-ink" aria-hidden /> : null}
+              <n.icon className="size-5" aria-hidden />
+              {t(n.label === 'Dashboard' ? 'Home' : n.label)}
+            </button>
+          )
+        })}
+        <button
+          onClick={() => setMoreOpen((o) => !o)}
+          aria-expanded={moreOpen}
+          className={clsx(
+            'relative flex min-h-[52px] flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10px] transition',
+            moreActive || moreOpen ? 'font-bold text-ink' : 'font-medium text-muted',
+          )}
+        >
+          {(moreActive || moreOpen) ? <span className="absolute inset-x-6 top-0 h-[3px] rounded-b bg-ink" aria-hidden /> : null}
+          <MoreHorizontal className="size-5" aria-hidden />
+          {t('More')}
+        </button>
       </nav>
 
       {/* bottom padding so content clears the mobile nav */}
-      <div className="h-16 md:hidden" />
+      <div className="h-20 md:hidden" />
     </div>
   )
 }
