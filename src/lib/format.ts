@@ -1,6 +1,13 @@
 // Currency/date/unit formatting. Intl-based so it follows the user's
 // selected currency code and system locale.
 
+const FRACTION_DIGITS_DEFAULT = 2
+const ISO_DATE_LEN = 10 // "yyyy-mm-dd"
+const MS_PER_MIN = 60000
+const MONTHS_PER_YEAR = 12
+const DAY_MS = 86400000
+const KM_PER_MILE = 0.621371
+
 export function formatCurrency(
   n: number,
   currency: string,
@@ -12,13 +19,13 @@ export function formatCurrency(
       style: 'currency',
       currency,
       currencyDisplay: 'symbol',
-      maximumFractionDigits: opts?.compact ? 1 : 2,
+      maximumFractionDigits: opts?.compact ? 1 : FRACTION_DIGITS_DEFAULT,
       notation: opts?.compact ? 'compact' : 'standard',
     }).format(n)
   } catch {
     // Unknown ISO code — fall back to a plain number with the code appended.
     return `${new Intl.NumberFormat(undefined, {
-      maximumFractionDigits: 2,
+      maximumFractionDigits: FRACTION_DIGITS_DEFAULT,
     }).format(n)} ${currency}`
   }
 }
@@ -29,13 +36,13 @@ export function formatNumber(
 ): string {
   if (!Number.isFinite(n)) return '—'
   return new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: opts?.digits ?? 2,
+    maximumFractionDigits: opts?.digits ?? FRACTION_DIGITS_DEFAULT,
     notation: opts?.compact ? 'compact' : 'standard',
   }).format(n)
 }
 
 export function formatDate(iso: string, withYear = true): string {
-  const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso)
+  const d = new Date(iso.length === ISO_DATE_LEN ? `${iso}T00:00:00` : iso)
   if (Number.isNaN(d.getTime())) return iso
   return new Intl.DateTimeFormat(undefined, {
     day: '2-digit',
@@ -46,22 +53,29 @@ export function formatDate(iso: string, withYear = true): string {
 
 export function todayISO(): string {
   const d = new Date()
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+  return new Date(d.getTime() - d.getTimezoneOffset() * MS_PER_MIN)
     .toISOString()
-    .slice(0, 10)
+    .slice(0, ISO_DATE_LEN)
 }
 
 export function addMonthsISO(iso: string, months: number): string {
   const d = new Date(`${iso}T00:00:00`)
   const y = d.getFullYear()
   const m = d.getMonth()
-  const target = y * 12 + m + months
-  const ny = Math.floor(target / 12)
-  const nm = target - ny * 12
+  const target = y * MONTHS_PER_YEAR + m + months
+  const ny = Math.floor(target / MONTHS_PER_YEAR)
+  const nm = target - ny * MONTHS_PER_YEAR
   // Clamp day-of-month so e.g. Jan 31 + 1 month -> Feb 28/29.
   const lastDay = new Date(ny, nm + 1, 0).getDate()
   const nd = Math.min(d.getDate(), lastDay)
-  return new Date(ny, nm, nd).toISOString().slice(0, 10)
+  return new Date(ny, nm, nd).toISOString().slice(0, ISO_DATE_LEN)
+}
+
+export function addDaysISO(iso: string, days: number): string {
+  // UTC-midnight arithmetic so tz offsets never shift the date.
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS)
+    .toISOString()
+    .slice(0, ISO_DATE_LEN)
 }
 
 export function unitLabel(unit: 'km' | 'mi'): string {
@@ -70,11 +84,11 @@ export function unitLabel(unit: 'km' | 'mi'): string {
 
 /** Display a distance in the user's preferred unit (data is stored in km). */
 export function displayDistance(km: number, unit: 'km' | 'mi'): string {
-  const v = unit === 'mi' ? km * 0.621371 : km
+  const v = unit === 'mi' ? km * KM_PER_MILE : km
   return `${formatNumber(v, { digits: 0 })} ${unitLabel(unit)}`
 }
 
 export function toLocalFileDate(iso: string): string {
   // yyyy-mm-dd for filename stamps
-  return iso.slice(0, 10)
+  return iso.slice(0, ISO_DATE_LEN)
 }

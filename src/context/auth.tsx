@@ -36,11 +36,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     let alive = true
-    supabase.auth.getSession().then(({ data }) => {
+    ;(async () => {
+      const { data } = await supabase.auth.getSession()
       if (!alive) return
       setUser(data.session?.user ?? null)
       setLoading(false)
-    })
+    })()
     const { data: sub } = supabase.auth.onAuthStateChange((_ev, session) => {
       if (alive) setUser(session?.user ?? null)
     })
@@ -84,7 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: window.location.origin + window.location.pathname,
+        // Always land on the app root after OAuth so the SPA route resolves;
+        // the dirty ?code/ ?state params are then stripped by App's effect.
+        redirectTo: window.location.origin + '/',
       },
     })
   }, [])

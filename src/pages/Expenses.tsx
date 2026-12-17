@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { AlertTriangle, Car, CreditCard, Plus, Trash2, Edit2, Wallet } from 'lucide-react'
 
 // TypeScript patterns enforcer - magic numbers extraction
@@ -114,9 +114,18 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     ) as Record<ExpenseCategory, number>
   )
 
-  useMemo(() => {
+  useEffect(() => {
     setLocalBudgets(budgetsMap)
   }, [budgetsMap])
+
+  // In-progress text per category — committed to Supabase only on blur/Enter,
+  // not on every keystroke (per-keystroke upserts wrote 0, 5, 50, 500 for "500").
+  const [budgetDrafts, setBudgetDrafts] = useState<Partial<Record<ExpenseCategory, string>>>({})
+
+  const setBudgetCount = useMemo(
+    () => budgets?.filter((b) => Number(b.amount) > 0).length ?? 0,
+    [budgets]
+  )
 
   const totals = useMemo(() => {
     const byCat: Record<ExpenseCategory, number> = Object.fromEntries(
@@ -196,16 +205,14 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     }
   }
 
-  const handleBudgetChange = async (cat: ExpenseCategory, val: string) => {
-    const amount = parseFloat(val) || 0
-    setLocalBudgets((prev) => ({ ...prev, [cat]: amount }))
+  const commitBudget = async (cat: ExpenseCategory, text: string) => {
+    const amount = parseFloat(text) || 0
+    setBudgetDrafts((d) => ({ ...d, [cat]: '' }))
     const res = await setBudget(cat, amount)
-    if (!res.ok) {
-      toast(res.error, 'error')
-      // Revert on error
-      setLocalBudgets((prev) => ({ ...prev, [cat]: budgetsMap[cat] ?? 0 }))
-    } else {
+    if (res.ok) {
       toast(`${t('Budget')} for ${expenseLabel(cat)} ${t('updated')}`, 'success')
+    } else {
+      toast(res.error, 'error')
     }
   }
 
@@ -357,7 +364,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         <Tabs
           tabs={[
             { key: 'records', label: `${t('Records')} (${records.length})` },
-            { key: 'budgets', label: `${t('Budgets')} (${EXPENSE_CATEGORIES.length})` },
+            { key: 'budgets', label: `${t('Budgets')} (${setBudgetCount})` },
           ]}
           value={tab}
           onChange={(k) => setTab(k as SubTab)}
@@ -519,8 +526,21 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                         type="number"
                         min={0}
                         step="any"
-                        value={budget > BUDGET_NOT_SET ? String(budget) : ''}
-                        onChange={(e) => handleBudgetChange(c.value, e.target.value)}
+                        value={
+                          budgetDrafts[c.value] ??
+                          (budget > BUDGET_NOT_SET ? String(budget) : '')
+                        }
+                        onChange={(e) =>
+                          setBudgetDrafts((d) => ({ ...d, [c.value]: e.target.value }))
+                        }
+                        onBlur={() => {
+                          const text = budgetDrafts[c.value]
+                          if (text !== undefined && text !== '') commitBudget(c.value, text)
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && budgetDrafts[c.value] !== '')
+                            commitBudget(c.value, budgetDrafts[c.value] as string)
+                        }}
                         placeholder="0"
                         className="w-full"
                       />

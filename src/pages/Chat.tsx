@@ -203,6 +203,12 @@ function parseCommand(
       source,
       description: str(d.description),
       amount: num(d.amount),
+      gross_amount: null,
+      commission: null,
+      bonuses: null,
+      tips: null,
+      other_income: null,
+      shift_id: null,
       notes: str(d.notes),
     },
   }

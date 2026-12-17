@@ -14,6 +14,7 @@ import {
   Settings,
   Sparkles,
   Sun,
+  Wallet,
   Wrench,
   X,
   type LucideIcon,
@@ -41,14 +42,15 @@ const NAV: NavItem[] = [
   { key: 'expenses', label: 'Expenses', icon: CreditCard },
   { key: 'income', label: 'Income', icon: Receipt },
   { key: 'reports', label: 'Reports', icon: BarChart3 },
+  { key: 'profitability', label: 'Profitability', icon: Wallet },
   { key: 'chat', label: 'Chat', icon: Sparkles },
   { key: 'vehicles', label: 'Vehicles', icon: Car },
   { key: 'settings', label: 'Settings', icon: Settings },
 ]
 
 /* 5-tab bottom nav on mobile; "More" opens a sheet with the rest */
-const TABS: NavItem[] = [NAV[0], NAV[1], NAV[4], NAV[5]]
-const MORE: NavItem[] = [NAV[2], NAV[3], NAV[6], NAV[7], NAV[8]]
+const TABS: NavItem[] = [NAV[0], NAV[1], NAV[4], NAV[5], NAV[6]]
+const MORE: NavItem[] = [NAV[2], NAV[3], NAV[7], NAV[8], NAV[9]]
 
 export function Layout({
   view,
@@ -216,7 +218,7 @@ export function Layout({
       </header>
 
       <main className="md:ps-60">
-        <div className="mx-auto max-w-3xl px-5 py-5 md:py-8">
+        <div className="mx-auto max-w-6xl px-5 py-5 md:py-8">
           <ReminderBanner />
           {children}
         </div>

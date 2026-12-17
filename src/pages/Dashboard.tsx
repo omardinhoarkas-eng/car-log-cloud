@@ -15,17 +15,9 @@ import {
 } from '../components/ui'
 import { computeAggregates } from '../lib/calc'
 import { formatDate, formatCurrency, formatNumber, todayISO } from '../lib/format'
-import type { PeriodKey } from '../lib/types'
+import { usePeriod, PERIOD_PRESETS } from '../lib/period'
+import type { PeriodPreset } from '../lib/types'
 
-const PERIODS: { key: PeriodKey; label: string }[] = [
-  { key: '1m', label: '1 month' },
-  { key: '3m', label: '3 months' },
-  { key: '6m', label: '6 months' },
-  { key: '1y', label: '1 year' },
-  { key: 'all', label: 'All time' },
-]
-
-const labelFor = (p: PeriodKey) => PERIODS.find((x) => x.key === p)?.label ?? p
 const PERCENTAGE_MULTIPLIER = 100
 
 export function Dashboard({ onGoToVehicle }: { onGoToVehicle: () => void }) {
@@ -39,7 +31,7 @@ export function Dashboard({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     incomeFor,
   } = useData()
   const { t } = useI18n()
-  const [period, setPeriod] = useState<PeriodKey>('3m')
+  const [range, setPeriod] = usePeriod()
   const [isAddVehicleOpen, setIsAddVehicleOpen] = useState(false)
 
   const currency = settings?.currency ?? 'EGP'
@@ -51,9 +43,9 @@ export function Dashboard({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     const maintenance = serviceHistoryFor(id)
     const expenses = expensesFor(id)
     const income = incomeFor(id)
-    const agg = computeAggregates(fuel, maintenance, expenses, income, period)
+    const agg = computeAggregates(fuel, maintenance, expenses, income, range.from, range.to)
     return { fuel, maintenance, expenses, income, agg }
-  }, [activeVehicle, fuelFor, serviceHistoryFor, expensesFor, incomeFor, period])
+  }, [activeVehicle, fuelFor, serviceHistoryFor, expensesFor, incomeFor, range])
 
   if (!activeVehicle) {
     return (
@@ -92,10 +84,10 @@ export function Dashboard({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     <div className="animate-fade-in">
       <PageHeader
         title={activeVehicle.name}
-        subtitle={`${labelFor(period)} · ${formatDate(todayISO())}`}
+        subtitle={`${range.label} · ${formatDate(todayISO())}`}
         actions={
           <>
-            <Tabs tabs={PERIODS.map((p) => ({ ...p, label: t(p.label) }))} value={period} onChange={(k) => setPeriod(k as PeriodKey)} />
+            <Tabs tabs={PERIOD_PRESETS.map((p) => ({ ...p, label: t(p.label) }))} value={range.preset} onChange={(k) => setPeriod(k as PeriodPreset)} />
             <Button variant="outline" size="sm" onClick={() => setIsAddVehicleOpen(true)}>
               <Plus className="size-3.5" /> {t('Add vehicle')}
             </Button>

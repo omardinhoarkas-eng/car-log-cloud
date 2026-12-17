@@ -4,7 +4,8 @@
 -- they are filled by the DB (triggers/defaults) so RLS stays the single
 -- authorization boundary.
 --
--- Apply in the Supabase SQL Editor, or let the agent run it via execute_sql.
+-- Idempotent: safe to paste and re-run in the Supabase SQL Editor. Triggers are
+-- created AFTER their tables so a clean database has nothing out of order.
 -- =============================================================================
 
 -- Record tables get user_id automatically from the signed-in user's JWT.
@@ -33,17 +34,20 @@ create table if not exists public.vehicles (
   purchase_price numeric(12,2) not null default 0,
   purchase_date date,
   current_odometer numeric(12,2) not null default 0,
+  initial_odometer numeric(12,2) not null default 0,
   notes text not null default '',
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 create index if not exists vehicles_user_id_idx on public.vehicles (user_id);
-create trigger vehicles_set_owner before insert on public.vehicles
-  for each row execute function public.set_owner();
 alter table public.vehicles enable row level security;
 create policy vehicles_own on public.vehicles
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+drop trigger if exists vehicles_set_owner on public.vehicles;
+create trigger vehicles_set_owner before insert on public.vehicles
+  for each row execute function public.set_owner();
 
 -- =============================================================================
 -- FUEL RECORDS
@@ -60,17 +64,19 @@ create table if not exists public.fuel_records (
   full_tank boolean not null default true,
   fuel_type text not null default '',
   station text not null default '',
-  notes text not null default ''
+  notes text not null default '',
+  created_at timestamptz not null default now()
 );
 create index if not exists fuel_records_user_id_idx on public.fuel_records (user_id);
 create index if not exists fuel_records_vehicle_id_idx on public.fuel_records (vehicle_id);
-create trigger fuel_records_set_owner before insert on public.fuel_records
-  for each row execute function public.set_owner();
 alter table public.fuel_records enable row level security;
 create policy fuel_records_own on public.fuel_records
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+drop trigger if exists fuel_records_set_owner on public.fuel_records;
+create trigger fuel_records_set_owner before insert on public.fuel_records
+  for each row execute function public.set_owner();
 
 -- =============================================================================
 -- MAINTENANCE SCHEDULES
@@ -85,17 +91,19 @@ create table if not exists public.maintenance_schedules (
   last_service_odometer numeric(12,2) not null default 0,
   last_service_date date,
   enabled boolean not null default true,
-  notes text not null default ''
+  notes text not null default '',
+  created_at timestamptz not null default now()
 );
 create index if not exists maintenance_schedules_user_id_idx on public.maintenance_schedules (user_id);
 create index if not exists maintenance_schedules_vehicle_id_idx on public.maintenance_schedules (vehicle_id);
-create trigger maintenance_schedules_set_owner before insert on public.maintenance_schedules
-  for each row execute function public.set_owner();
 alter table public.maintenance_schedules enable row level security;
 create policy maintenance_schedules_own on public.maintenance_schedules
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+drop trigger if exists maintenance_schedules_set_owner on public.maintenance_schedules;
+create trigger maintenance_schedules_set_owner before insert on public.maintenance_schedules
+  for each row execute function public.set_owner();
 
 -- =============================================================================
 -- MAINTENANCE RECORDS
@@ -110,17 +118,19 @@ create table if not exists public.maintenance_records (
   description text not null default '',
   cost numeric(12,2) not null default 0,
   provider text not null default '',
-  notes text not null default ''
+  notes text not null default '',
+  created_at timestamptz not null default now()
 );
 create index if not exists maintenance_records_user_id_idx on public.maintenance_records (user_id);
 create index if not exists maintenance_records_vehicle_id_idx on public.maintenance_records (vehicle_id);
-create trigger maintenance_records_set_owner before insert on public.maintenance_records
-  for each row execute function public.set_owner();
 alter table public.maintenance_records enable row level security;
 create policy maintenance_records_own on public.maintenance_records
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+drop trigger if exists maintenance_records_set_owner on public.maintenance_records;
+create trigger maintenance_records_set_owner before insert on public.maintenance_records
+  for each row execute function public.set_owner();
 
 -- =============================================================================
 -- EXPENSE RECORDS
@@ -134,17 +144,19 @@ create table if not exists public.expense_records (
   description text not null default '',
   amount numeric(12,2) not null default 0,
   provider text not null default '',
-  notes text not null default ''
+  notes text not null default '',
+  created_at timestamptz not null default now()
 );
 create index if not exists expense_records_user_id_idx on public.expense_records (user_id);
 create index if not exists expense_records_vehicle_id_idx on public.expense_records (vehicle_id);
-create trigger expense_records_set_owner before insert on public.expense_records
-  for each row execute function public.set_owner();
 alter table public.expense_records enable row level security;
 create policy expense_records_own on public.expense_records
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+drop trigger if exists expense_records_set_owner on public.expense_records;
+create trigger expense_records_set_owner before insert on public.expense_records
+  for each row execute function public.set_owner();
 
 -- =============================================================================
 -- EXPENSE BUDGETS
@@ -161,13 +173,14 @@ create table if not exists public.expense_budgets (
   unique (user_id, category)
 );
 create index if not exists expense_budgets_vehicle_id_idx on public.expense_budgets (vehicle_id);
-create trigger expense_budgets_set_owner before insert on public.expense_budgets
-  for each row execute function public.set_owner();
 alter table public.expense_budgets enable row level security;
 create policy expense_budgets_own on public.expense_budgets
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+drop trigger if exists expense_budgets_set_owner on public.expense_budgets;
+create trigger expense_budgets_set_owner before insert on public.expense_budgets
+  for each row execute function public.set_owner();
 
 -- =============================================================================
 -- INCOME RECORDS
@@ -180,17 +193,19 @@ create table if not exists public.income_records (
   source text not null,
   description text not null default '',
   amount numeric(12,2) not null default 0,
-  notes text not null default ''
+  notes text not null default '',
+  created_at timestamptz not null default now()
 );
 create index if not exists income_records_user_id_idx on public.income_records (user_id);
 create index if not exists income_records_vehicle_id_idx on public.income_records (vehicle_id);
-create trigger income_records_set_owner before insert on public.income_records
-  for each row execute function public.set_owner();
 alter table public.income_records enable row level security;
 create policy income_records_own on public.income_records
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+drop trigger if exists income_records_set_owner on public.income_records;
+create trigger income_records_set_owner before insert on public.income_records
+  for each row execute function public.set_owner();
 
 -- =============================================================================
 -- USER SETTINGS
@@ -225,14 +240,16 @@ begin
   return new;
 end;
 $$;
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function public.handle_new_user();
 
 -- SECURITY DEFINER functions in public are executable by all roles by default;
 -- this one is trigger-only, so take it off the public API surface.
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+-- Trigger only created after the procedure it calls exists.
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
 
 -- =============================================================================
 -- DATA API access: allow anon + authenticated to reach these tables.

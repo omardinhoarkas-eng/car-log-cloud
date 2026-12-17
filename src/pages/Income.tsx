@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, useCallback, type FormEvent } from 'react'
 import { Plus, Trash2, Edit2, Wallet, ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react'
 import { useData } from '../context/data'
 import { useI18n } from '../context/i18n'
@@ -23,19 +23,12 @@ import {
 import { INCOME_SOURCES, incomeLabel } from '../lib/catalog'
 import { downloadCsv, downloadXlsx } from '../lib/exporters'
 import { formatCurrency, formatNumber, formatDate, todayISO } from '../lib/format'
-import { distanceDriven, inPeriod, periodStartIso } from '../lib/calc'
-import type { IncomeRecord, IncomeSource, PeriodKey } from '../lib/types'
+import { distanceDriven, inRange } from '../lib/calc'
+import { usePeriod, PERIOD_PRESETS } from '../lib/period'
+import type { IncomeRecord, IncomeSource, PeriodPreset } from '../lib/types'
 
 // Warn when there are fewer than ~1 income record per 100 km driven.
 const KM_PER_INCOME_RECORD = 100
-
-const PERIODS: { key: PeriodKey; label: string }[] = [
-  { key: '1m', label: '1 month' },
-  { key: '3m', label: '3 months' },
-  { key: '6m', label: '6 months' },
-  { key: '1y', label: '1 year' },
-  { key: 'all', label: 'All time' },
-]
 
 export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const {
@@ -54,10 +47,8 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const currency = settings?.currency ?? 'EGP'
   const vehicleId = activeVehicle?.id ?? ''
 
-  const periodLabel = (p: PeriodKey) => t(PERIODS.find((x) => x.key === p)?.label ?? p)
-  const periodTabs = PERIODS.map((p) => ({ ...p, label: t(p.label) }))
-
-  const [period, setPeriod] = useState<PeriodKey>('3m')
+  const periodTabs = PERIOD_PRESETS.map((p) => ({ ...p, label: t(p.label) }))
+  const [range, setPeriod] = usePeriod()
   const [modalOpen, setModalOpen] = useState(false)
   const [editingRecord, setEditingRecord] = useState<IncomeRecord | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -73,14 +64,13 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const records = useMemo(() => incomeFor(vehicleId), [incomeFor, vehicleId])
 
   const recordsInPeriod = useMemo(() => {
-    const from = periodStartIso(period)
-    return records.filter((r) => inPeriod(r.date, from))
-  }, [records, period])
+    return records.filter((r) => inRange(r.date, range.from, range.to))
+  }, [records, range.from, range.to])
 
   // Distance driven in the period (0 when fewer than 2 fuel records)
   const distanceKm = useMemo(
-    () => distanceDriven(fuelFor(vehicleId), periodStartIso(period)),
-    [fuelFor, vehicleId, period]
+    () => distanceDriven(fuelFor(vehicleId), range.from, range.to),
+    [fuelFor, vehicleId, range.from, range.to]
   )
 
   // Sparse-entry rule: fewer than ~1 record per 100 km driven.
@@ -145,6 +135,12 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       source,
       description: description.trim(),
       amount: parseFloat(amount) || 0,
+      gross_amount: null,
+      commission: null,
+      bonuses: null,
+      tips: null,
+      other_income: null,
+      shift_id: null,
       notes: notes.trim(),
     }
 
@@ -226,10 +222,10 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     <>
       <PageHeader
         title={t('Income')}
-        subtitle={`${t('Earnings for')} ${activeVehicle.name} · ${periodLabel(period)}`}
+        subtitle={`${t('Earnings for')} ${activeVehicle.name} · ${range.label}`}
         actions={
           <>
-            <Tabs tabs={periodTabs} value={period} onChange={(k) => setPeriod(k as PeriodKey)} />
+            <Tabs tabs={periodTabs} value={range.preset} onChange={(k) => setPeriod(k as PeriodPreset)} />
             <ExportButtons
               hasRows={recordsInPeriod.length > 0}
               entity={t('Income Records')}
@@ -248,7 +244,7 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs text-muted">
-              {t('Income earned')} · {periodLabel(period)}
+              {t('Income earned')} · {range.label}
             </p>
             <p className="mt-1 text-4xl font-display font-extrabold tracking-tight tabular-nums text-pos">
               {formatCurrency(totalIncome, currency)}
@@ -396,7 +392,7 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
 
       {/* Source breakdown */}
       <Card className="mt-4">
-        <CardHeader title={t('Income by source')} subtitle={`${periodLabel(period)} · ${activeVehicle.name}`} />
+        <CardHeader title={t('Income by source')} subtitle={`${range.label} · ${activeVehicle.name}`} />
         <div className="space-y-2">
           {INCOME_SOURCES.map((s) => {
             const srcRecords = recordsBySource.get(s.value) ?? []

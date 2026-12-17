@@ -36,7 +36,9 @@ export interface Vehicle {
   purchase_date: DateStr | null
   initial_odometer: number
   current_odometer: number
-  maintenance_schedules: MaintenanceSchedule[]
+  /** Depreciation estimates — null when unset (per-KM cost shows "unavailable") */
+  expected_resale_value: number | null
+  expected_lifetime_km: number | null
   notes: string
   created_at: string
   updated_at: string
@@ -150,11 +152,51 @@ export interface IncomeRecord {
   source: IncomeSource
   description: string
   amount: number
+  /**
+   * Optional accounting breakdown. When gross_amount is set, the breakdown
+   * fields are used and `amount` is ignored; when it is null the record is
+   * legacy/unclassified and only `amount` counts. Never reinterpret old rows.
+   */
+  gross_amount: number | null
+  commission: number | null
+  bonuses: number | null
+  tips: number | null
+  other_income: number | null
+  shift_id: string | null
   notes: string
   created_at: string
 }
 
-export type PeriodKey = '1m' | '3m' | '6m' | '1y' | 'all'
+export interface OdometerReading {
+  id: ID
+  user_id: ID
+  vehicle_id: ID
+  reading: number
+  recorded_at: string
+  source: string
+  notes: string
+  created_at: string
+}
+
+export interface DriverShift {
+  id: ID
+  user_id: ID
+  vehicle_id: ID | null
+  started_at: string
+  ended_at: string | null
+  start_odometer: number | null
+  end_odometer: number | null
+  notes: string
+  created_at: string
+}
+
+export type PeriodPreset =
+  | 'thisMonth'
+  | 'lastMonth'
+  | 'thisWeek'
+  | 'thisYear'
+  | 'allTime'
+  | 'custom'
 
 export type Theme = 'light' | 'dark'
 export type View =
@@ -164,6 +206,7 @@ export type View =
   | 'expenses'
   | 'income'
   | 'reports'
+  | 'profitability'
   | 'chat'
   | 'vehicles'
   | 'settings'

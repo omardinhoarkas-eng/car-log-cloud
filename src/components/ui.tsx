@@ -193,7 +193,7 @@ export function Field({
 }) {
   return (
     <label className={clsx('block', className)}>
-      <span className="mb-1 block text-xs font-medium text-muted">
+      <span className="mb-1 block min-h-8 text-xs font-medium leading-4 text-muted">
         {label}
       </span>
       {children}
@@ -574,8 +574,10 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={clsx(
-          'relative z-10 w-full rounded-t-2xl bg-surface p-5 shadow-2xl animate-toast-in sm:m-4 sm:rounded-2xl',
-          wide ? 'sm:max-w-2xl' : 'sm:max-w-md',
+          'relative z-10 w-full min-w-0 rounded-t-2xl bg-surface p-5 shadow-2xl animate-toast-in sm:m-4 sm:rounded-2xl',
+          wide
+            ? 'sm:max-w-[min(42rem,calc(100vw-2rem))]'
+            : 'sm:max-w-md',
           'max-h-[90vh] overflow-y-auto border border-hair',
         )}
       >
@@ -764,11 +766,14 @@ export function Kpi({
         <div className="text-xs font-medium text-muted">
           {label}
         </div>
-        <div className="mt-0.5 truncate text-xl font-display font-semibold tabular-nums text-ink">
+        <div
+          className="mt-0.5 break-words text-xl font-display font-semibold tabular-nums text-ink"
+          title={value}
+        >
           {value}
         </div>
         {sub ? (
-          <div className="mt-0.5 text-xs text-muted">
+          <div className="mt-0.5 break-words text-xs text-muted" title={sub}>
             {sub}
           </div>
         ) : null}

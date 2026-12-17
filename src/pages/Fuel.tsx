@@ -19,25 +19,15 @@ import {
   Tabs,
   Textarea,
 } from '../components/ui'
-import { avgFuelConsumptionLpm, inPeriod, periodStartIso, recordConsumptionLpm } from '../lib/calc'
+import { avgFuelConsumptionLpm, inRange, recordConsumptionLpm } from '../lib/calc'
 import { FUEL_TYPES } from '../lib/catalog'
 import { downloadCsv, downloadXlsx } from '../lib/exporters'
 import { displayDistance, formatDate, formatCurrency, formatNumber, todayISO, unitLabel } from '../lib/format'
-import type { FuelRecord, PeriodKey } from '../lib/types'
+import type { FuelRecord } from '../lib/types'
 import { useI18n } from '../context/i18n'
+import { usePeriod, PERIOD_PRESETS } from '../lib/period'
 
 const DECIMAL_PLACES = 2
-
-const PERIODS: { key: PeriodKey; label: string }[] = [
-  { key: '1m', label: '1 month' },
-  { key: '3m', label: '3 months' },
-  { key: '6m', label: '6 months' },
-  { key: '1y', label: '1 year' },
-  { key: 'all', label: 'All time' },
-]
-
-const labelFor = (p: PeriodKey) => PERIODS.find((x) => x.key === p)?.label ?? p
-const DEFAULT_PERIOD: PeriodKey = '3m'
 const ZERO_COST_THRESHOLD = 0
 const ZERO_COST_TOLERANCE = 0.01
 
@@ -59,7 +49,7 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const unit = settings?.distance_unit ?? 'km'
 
   const [modalOpen, setModalOpen] = useState(false)
-  const [period, setPeriod] = useState<PeriodKey>(DEFAULT_PERIOD)
+  const [range, setPeriod] = usePeriod()
   const [editingRecord, setEditingRecord] = useState<FuelRecord | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -119,16 +109,14 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
 
   // Display list scoped to the selected period, newest first
   const shownRecords = useMemo(() => {
-    const from = periodStartIso(period)
-    return recordsDesc.filter((r) => inPeriod(r.date, from))
-  }, [recordsDesc, period])
+    return recordsDesc.filter((r) => inRange(r.date, range.from, range.to))
+  }, [recordsDesc, range])
 
   // Period-scoped hero numbers
   const hero = useMemo(() => {
     const totalCost = shownRecords.reduce((sum, r) => sum + Number(r.total_amount), 0)
     const totalVolume = shownRecords.reduce((sum, r) => sum + Number(r.quantity_l), 0)
     const avgPrice = totalVolume > 0 ? totalCost / totalVolume : 0
-    const from = periodStartIso(period)
     const zeroCost = shownRecords.filter(
       (r) => Math.abs(Number(r.total_amount) - ZERO_COST_THRESHOLD) < ZERO_COST_TOLERANCE,
     ).length
@@ -138,9 +126,9 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       avgPrice,
       count: shownRecords.length,
       zeroCost,
-      avgLpm: avgFuelConsumptionLpm(records, from),
+      avgLpm: avgFuelConsumptionLpm(records, range.from, range.to),
     }
-  }, [records, shownRecords, period])
+  }, [records, shownRecords, range])
 
   const openAdd = () => {
     setEditingRecord(null)
@@ -294,10 +282,10 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     <>
       <PageHeader
         title={t('Fuel Records')}
-        subtitle={`${t(labelFor(period))} · ${t('Fill-ups and efficiency for')} ${activeVehicle.name}`}
+        subtitle={`${range.label} · ${t('Fill-ups and efficiency for')} ${activeVehicle.name}`}
         actions={
           <>
-            <Tabs tabs={PERIODS.map((p) => ({ ...p, label: t(p.label) }))} value={period} onChange={(k) => setPeriod(k as PeriodKey)} />
+            <Tabs tabs={PERIOD_PRESETS.map((p) => ({ ...p, label: t(p.label) }))} value={range.preset} onChange={(k) => setPeriod(k as PeriodPreset)} />
             <ExportButtons
               hasRows={records.length > 0}
               entity="Fuel Records"
@@ -315,7 +303,7 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       <Card className="animate-slide-up">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs text-muted">{t('Fuel spent')} · {t(labelFor(period))}</p>
+            <p className="text-xs text-muted">{t('Fuel spent')} · {range.label}</p>
             <p className="mt-1 text-4xl font-display font-extrabold tracking-tight tabular-nums text-fuel">
               {formatCurrency(hero.totalCost, currency)}
             </p>

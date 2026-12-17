@@ -26,6 +26,12 @@ const DEFAULT_BRAND_LOGO_SIZE = 28
 const INITIALS_LEN = 2
 const INITIALS_FONT_RATIO = 0.42
 
+/** Empty / invalid input → null so the depreciation metrics stay "unavailable" rather than zeroed. */
+function parseOptionalNumber(input: string): number | null {
+  const n = parseFloat(input)
+  return isNaN(n) ? null : n
+}
+
 /** Colored badge with brand initials, doubling as the brand "logo". */
 export function BrandLogo({ make, size = DEFAULT_BRAND_LOGO_SIZE }: { make: string; size?: number }) {
   const brand = findBrand(make)
@@ -76,6 +82,8 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
   const [purchasePrice, setPurchasePrice] = useState('')
   const [purchaseDate, setPurchaseDate] = useState('')
   const [currentOdometer, setCurrentOdometer] = useState('')
+  const [resaleValue, setResaleValue] = useState('')
+  const [lifetimeKm, setLifetimeKm] = useState('')
   const [notes, setNotes] = useState('')
 
   const sortedVehicles = useMemo(() => {
@@ -99,6 +107,8 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
     setPurchasePrice('')
     setPurchaseDate('')
     setCurrentOdometer('0')
+    setResaleValue('')
+    setLifetimeKm('')
     setNotes('')
     setModalOpen(true)
   }
@@ -128,6 +138,8 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
     setPurchasePrice(String(v.purchase_price))
     setPurchaseDate(v.purchase_date || '')
     setCurrentOdometer(String(v.current_odometer))
+    setResaleValue(v.expected_resale_value != null ? String(v.expected_resale_value) : '')
+    setLifetimeKm(v.expected_lifetime_km != null ? String(v.expected_lifetime_km) : '')
     setNotes(v.notes)
     setModalOpen(true)
   }
@@ -150,7 +162,8 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
       purchase_date: purchaseDate || null,
       current_odometer: parseFloat(currentOdometer) || 0,
       initial_odometer: parseFloat(currentOdometer) || 0,
-      maintenance_schedules: [],
+      expected_resale_value: parseOptionalNumber(resaleValue),
+      expected_lifetime_km: parseOptionalNumber(lifetimeKm),
       updated_at: new Date().toISOString(),
       notes: notes.trim(),
     }
@@ -460,6 +473,29 @@ export function VehiclesPage({ onGoToDashboard }: { onGoToDashboard: () => void 
                 value={purchasePrice}
                 onChange={(e) => setPurchasePrice(e.target.value)}
                 placeholder="250000"
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('Expected Resale Value (EGP)')}>
+              <Input
+                type="number"
+                min={0}
+                step="any"
+                value={resaleValue}
+                onChange={(e) => setResaleValue(e.target.value)}
+                placeholder={t('e.g. 100000')}
+              />
+            </Field>
+            <Field label={t('Expected Lifetime (km)')}>
+              <Input
+                type="number"
+                min={0}
+                step="any"
+                value={lifetimeKm}
+                onChange={(e) => setLifetimeKm(e.target.value)}
+                placeholder={t('e.g. 300000')}
               />
             </Field>
           </div>

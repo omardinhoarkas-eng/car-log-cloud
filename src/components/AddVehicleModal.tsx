@@ -37,7 +37,6 @@ export function AddVehicleModal({
   const [purchasePrice, setPurchasePrice] = useState('')
   const [purchaseDate, setPurchaseDate] = useState('')
   const [currentOdometer, setCurrentOdometer] = useState('')
-  const [maintenanceIntervalKm, setMaintenanceIntervalKm] = useState('')
   const [notes, setNotes] = useState('')
 
   const handleSubmit = async (e: FormEvent) => {
@@ -58,8 +57,8 @@ export function AddVehicleModal({
       purchase_date: purchaseDate || null,
       current_odometer: parseFloat(currentOdometer) || 0,
       initial_odometer: parseFloat(currentOdometer) || 0,
-      maintenance_interval_km: maintenanceIntervalKm ? parseFloat(maintenanceIntervalKm) : null,
-      maintenance_schedules: [],
+      expected_resale_value: null,
+      expected_lifetime_km: null,
       updated_at: new Date().toISOString(),
       notes: notes.trim(),
     }
@@ -190,7 +189,7 @@ export function AddVehicleModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <Field label={t('Year')}>
             <Input
               type="number"
@@ -220,7 +219,7 @@ export function AddVehicleModal({
           </Field>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <Field label={t('Purchase Date')}>
             <Input
               type="date"
@@ -237,16 +236,6 @@ export function AddVehicleModal({
               value={currentOdometer}
               onChange={(e) => setCurrentOdometer(e.target.value)}
               placeholder="145000"
-            />
-          </Field>
-          <Field label={t('Maintenance Interval (km)')}>
-            <Input
-              type="number"
-              min={0}
-              step="any"
-              value={maintenanceIntervalKm}
-              onChange={(e) => setMaintenanceIntervalKm(e.target.value)}
-              placeholder="10000"
             />
           </Field>
         </div>

@@ -9,13 +9,16 @@ import {
 } from 'react'
 import { useAuth } from './auth'
 import { queries } from '../lib/query'
+import { supabase } from '../lib/supabase'
 import type {
+  DriverShift,
   ExpenseBudget,
   ExpenseRecord,
   FuelRecord,
   IncomeRecord,
   MaintenanceRecord,
   MaintenanceSchedule,
+  OdometerReading,
   UserSettings,
   Vehicle,
 } from '../lib/types'
@@ -65,6 +68,15 @@ interface DataCtx {
   income: IncomeRecord[]
   incomeFor: (vehicleId: string) => IncomeRecord[]
 
+  odometerReadings: OdometerReading[]
+  driverShifts: DriverShift[]
+
+  addOdometerReading: (r: Omit<OdometerReading, 'id' | 'user_id' | 'created_at'>) => Promise<Result>
+  deleteOdometerReading: (id: string) => Promise<Result>
+  addDriverShift: (r: Omit<DriverShift, 'id' | 'user_id' | 'created_at'>) => Promise<Result>
+  updateDriverShift: (id: string, patch: Partial<DriverShift>) => Promise<Result>
+  deleteDriverShift: (id: string) => Promise<Result>
+
   addVehicle: (v: Omit<Vehicle, 'id' | 'user_id' | 'created_at'>) => Promise<Result & { id?: string }>
   updateVehicle: (id: string, patch: Partial<Vehicle>) => Promise<Result>
   deleteVehicle: (id: string) => Promise<Result>
@@ -105,16 +117,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([])
   const [budgets, setBudgets] = useState<ExpenseBudget[]>([])
   const [income, setIncome] = useState<IncomeRecord[]>([])
+  const [odometerReadings, setOdometerReadings] = useState<OdometerReading[]>([])
+  const [driverShifts, setDriverShifts] = useState<DriverShift[]>([])
 
   const [activeVehicleId, setActiveVehicleId] = useState<string | null>(null)
 
   const activeKey = userId ? `carlog.activeVehicle.${userId}` : null
 
-  const reload = useCallback(async () => {
+  // `background` reloads (realtime events, post-write refresh) must not flip
+  // `loading` — a full-screen "Loading…" flicker on every realtime ping is what
+  // made tab bodies look empty under populated labels.
+  const reload = useCallback(async (background = false) => {
     if (!userId) return
-    setLoading(true)
+    if (!background) setLoading(true)
     try {
-      const [v, s, f, sc, mh, ex, b, inc] = await Promise.all([
+      const [v, s, f, sc, mh, ex, b, inc, od, sh] = await Promise.all([
         queries.vehicles(),
         queries.settings(),
         queries.fuel(),
@@ -123,6 +140,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         queries.expenses(),
         queries.budgets(),
         queries.income(),
+        queries.odometerReadings(),
+        queries.driverShifts(),
       ])
       setVehicles(v)
       setSettings(s)
@@ -132,6 +151,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setExpenses(ex)
       setBudgets(b)
       setIncome(inc)
+      setOdometerReadings(od)
+      setDriverShifts(sh)
 
       // Restore or pick the active vehicle.
       let remembered: string | null = null
@@ -155,7 +176,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       }
     } finally {
-      setLoading(false)
+      if (!background) setLoading(false)
     }
   }, [userId, activeKey])
 
@@ -168,11 +189,29 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setExpenses([])
       setBudgets([])
       setIncome([])
+      setOdometerReadings([])
+      setDriverShifts([])
       setSettings(null)
       setActiveVehicleId(null)
       return
     }
     void reload()
+  }, [userId, reload])
+
+  // Cross-device realtime: any change to the user's data in another tab/device
+  // triggers a full refetch. (Supabase RLS scopes postgres_changes per user.)
+  useEffect(() => {
+    if (!userId) return
+    const sb = supabase
+    if (!sb) return
+    const ch = sb.channel(`carlog-realtime-${userId}`)
+    ch.on('postgres_changes', { event: '*', schema: 'public' }, () => {
+      void reload(true)
+    })
+    ch.subscribe()
+    return () => {
+      void sb.removeChannel(ch)
+    }
   }, [userId, reload])
 
   const setActiveVehicleIdPersisted = useCallback(
@@ -222,12 +261,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
         return dateA.localeCompare(dateB)
       })
-      const bad = new Set<string>()
-      let prevOdo = -Infinity
-      for (const r of rows) {
-        if (r.odometer < prevOdo) bad.add(r.id)
-        prevOdo = Math.max(prevOdo, r.odometer)
-      }
+      // A row is "out of order" when it's below the running-max odometer of all
+      // earlier rows. cumMax[i] = max of odometers up to and including row i.
+      const cumMax = rows.reduce<number[]>((acc, r) => {
+        acc.push(Math.max(acc[acc.length - 1] ?? -Infinity, r.odometer))
+        return acc
+      }, [])
+      const bad = new Set(
+        rows
+          .map((r, i) => ({ r, prev: i === 0 ? -Infinity : (cumMax[i - 1] ?? -Infinity) }))
+          .filter(({ r, prev }) => r.odometer < prev)
+          .map(({ r }) => r.id)
+      )
       return bad
     },
     [fuelFor],
@@ -326,6 +371,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setServiceHistory((rows) => rows.filter((r) => r.vehicle_id !== id))
         setExpenses((rows) => rows.filter((r) => r.vehicle_id !== id))
         setIncome((rows) => rows.filter((r) => r.vehicle_id !== id))
+        setOdometerReadings((rows) => rows.filter((r) => r.vehicle_id !== id))
+        setDriverShifts((rows) => rows.filter((r) => r.vehicle_id !== id))
         setVehicles((rows) => {
           const remaining = rows.filter((r) => r.id !== id)
           setActiveVehicleId((cur) => (cur === id ? remaining[0]?.id ?? null : cur))
@@ -593,6 +640,77 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [patchIncome],
   )
 
+  const addOdometerReading = useCallback(
+    async (r: Omit<OdometerReading, 'id' | 'user_id' | 'created_at'>): Promise<Result> => {
+      try {
+        const row = await queries.insert('odometer_readings', r) as
+          | OdometerReading
+          | undefined
+        if (row) setOdometerReadings((rows) => [...rows, row])
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: errMsg(e) }
+      }
+    },
+    [],
+  )
+
+  const deleteOdometerReading = useCallback(
+    async (id: string): Promise<Result> => {
+      try {
+        await queries.delete('odometer_readings', id)
+        setOdometerReadings((rows) => rows.filter((r) => r.id !== id))
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: errMsg(e) }
+      }
+    },
+    [],
+  )
+
+  const addDriverShift = useCallback(
+    async (r: Omit<DriverShift, 'id' | 'user_id' | 'created_at'>): Promise<Result> => {
+      try {
+        const row = await queries.insert('driver_shifts', r) as
+          | DriverShift
+          | undefined
+        if (row) setDriverShifts((rows) => [row, ...rows])
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: errMsg(e) }
+      }
+    },
+    [],
+  )
+
+  const updateDriverShift = useCallback(
+    async (id: string, patch: Partial<DriverShift>): Promise<Result> => {
+      try {
+        await queries.update('driver_shifts', id, patch)
+        setDriverShifts((rows) =>
+          rows.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+        )
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: errMsg(e) }
+      }
+    },
+    [],
+  )
+
+  const deleteDriverShift = useCallback(
+    async (id: string): Promise<Result> => {
+      try {
+        await queries.delete('driver_shifts', id)
+        setDriverShifts((rows) => rows.filter((r) => r.id !== id))
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: errMsg(e) }
+      }
+    },
+    [],
+  )
+
   const saveSettings = useCallback(
     async (patch: Partial<UserSettings>): Promise<Result> => {
       try {
@@ -629,6 +747,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setBudget,
     income,
     incomeFor,
+    odometerReadings,
+    driverShifts,
+    addOdometerReading,
+    deleteOdometerReading,
+    addDriverShift,
+    updateDriverShift,
+    deleteDriverShift,
     addVehicle,
     updateVehicle,
     deleteVehicle,

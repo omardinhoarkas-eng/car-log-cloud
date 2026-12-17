@@ -13,7 +13,7 @@ import {
   PageHeader,
   Tabs,
 } from '../components/ui'
-import { computeAggregates, periodStartIso } from '../lib/calc'
+import { computeAggregates, inRange } from '../lib/calc'
 import {
   displayDistance,
   formatCurrency,
@@ -22,7 +22,8 @@ import {
   todayISO,
   unitLabel,
 } from '../lib/format'
-import type { PeriodKey } from '../lib/types'
+import { usePeriod, PERIOD_PRESETS } from '../lib/period'
+import type { PeriodPreset } from '../lib/types'
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -40,15 +41,6 @@ import {
   Area,
 } from 'recharts'
 
-const PERIODS: { key: PeriodKey; label: string }[] = [
-  { key: '1m', label: '1 month' },
-  { key: '3m', label: '3 months' },
-  { key: '6m', label: '6 months' },
-  { key: '1y', label: '1 year' },
-  { key: 'all', label: 'All time' },
-]
-
-const labelFor = (p: PeriodKey) => PERIODS.find((x) => x.key === p)?.label ?? p
 
 const CHART_COLORS = {
   income: 'var(--pos)',
@@ -66,6 +58,8 @@ const PAD_LEN = 2
 const YEAR_SLICE = 2
 const MIN_FUEL_RECORDS = 2
 const MONTHS_IN_YEAR = 12
+const MONTH_KEY_LEN = 7
+const ISO_MONTH_LEN = 7
 const TOOLTIP_STYLE = {
   backgroundColor: 'var(--surface)',
   border: '1px solid var(--hair)',
@@ -92,6 +86,17 @@ function generateMonthKeys(fromIso: string): string[] {
   return Array.from({ length: count }, (_, i) => monthKeyFromDate(new Date(sy, sm + i, 1)))
 }
 
+function minRecordMonth(d: {
+  fuel: { date: string }[]
+  maintenance: { date: string }[]
+  expenses: { date: string }[]
+  income: { date: string }[]
+}): string {
+  // 'all' period must not enumerate months from year 1 — start at the first record month
+  const dates = [...d.fuel, ...d.maintenance, ...d.expenses, ...d.income].map((r) => r.date)
+  return dates.length ? dates.reduce((a, b) => (b < a ? b : a)).slice(0, MONTH_KEY_LEN) : monthKeyFromDate(new Date())
+}
+
 function monthLabel(v: string): string {
   const [y, m] = v.split('-')
   return `${m}/${y.slice(YEAR_SLICE)}`
@@ -113,7 +118,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const currency = settings?.currency ?? 'EGP'
   const unit = settings?.distance_unit ?? 'km'
 
-  const [period, setPeriod] = useState<PeriodKey>('3m')
+  const [range, setPeriod] = usePeriod()
 
   const data = useMemo(() => {
     if (!activeVehicle) return null
@@ -122,17 +127,17 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     const maintenance = serviceHistoryFor(id)
     const expenses = expensesFor(id)
     const income = incomeFor(id)
-    const agg = computeAggregates(fuel, maintenance, expenses, income, period)
+    const agg = computeAggregates(fuel, maintenance, expenses, income, range.from, range.to)
     return { fuel, maintenance, expenses, income, agg }
-  }, [activeVehicle, fuelFor, serviceHistoryFor, expensesFor, incomeFor, period])
+  }, [activeVehicle, fuelFor, serviceHistoryFor, expensesFor, incomeFor, range])
 
   const vehicle = activeVehicle
 
   // Monthly data for charts
   const monthlyData = useMemo(() => {
     if (!data) return []
-    const from = periodStartIso(period)
-    return generateMonthKeys(from).map((monthKey) => {
+    const fromMonth = range.from === '0000-01-01' ? minRecordMonth(data) : range.from.slice(0, ISO_MONTH_LEN) + '-01'
+    return generateMonthKeys(fromMonth).map((monthKey) => {
       const nextKey = nextMonthKey(monthKey)
       const between = (date: string) => date >= monthKey && date < nextKey
       return {
@@ -143,15 +148,14 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         other: data.expenses.filter((r) => between(r.date)).reduce((s, r) => s + Number(r.amount), 0),
       }
     })
-  }, [data, period])
+  }, [data, range])
 
   // Income by source
   const incomeBySource = useMemo(() => {
     if (!data) return []
-    const from = periodStartIso(period)
     const sourceTotals: Record<string, number> = {}
     data.income
-      .filter((r) => r.date >= from && r.date <= todayISO())
+      .filter((r) => inRange(r.date, range.from, range.to))
       .forEach((r) => {
         sourceTotals[r.source] = (sourceTotals[r.source] || 0) + Number(r.amount)
       })
@@ -159,13 +163,12 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       source,
       amount,
     }))
-  }, [data, period])
+  }, [data, range])
 
   // Expense breakdown
   const expenseBreakdown = useMemo(() => {
     if (!data) return []
-    const from = periodStartIso(period)
-    const inPeriod = (date: string) => date >= from && date <= todayISO()
+    const inPeriod = (date: string) => inRange(date, range.from, range.to)
     const fuel = data.fuel.filter((r) => inPeriod(r.date)).reduce((s, r) => s + Number(r.total_amount), 0)
     const maintenance = data.maintenance.filter((r) => inPeriod(r.date)).reduce((s, r) => s + Number(r.cost), 0)
     const other = data.expenses.filter((r) => inPeriod(r.date)).reduce((s, r) => s + Number(r.amount), 0)
@@ -175,13 +178,13 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       { category: t('Maintenance'), amount: maintenance, color: CHART_COLORS.maintenance },
       { category: t('Other'), amount: other, color: CHART_COLORS.other },
     ].filter((d) => d.amount > 0)
-  }, [data, period, t])
+  }, [data, range, t])
 
   // Fuel consumption monthly
   const fuelConsumptionMonthly = useMemo(() => {
     if (!data) return []
-    const from = periodStartIso(period)
-    return generateMonthKeys(from).map((monthKey) => {
+    const fromMonth = range.from === '0000-01-01' ? minRecordMonth(data) : range.from.slice(0, ISO_MONTH_LEN) + '-01'
+    return generateMonthKeys(fromMonth).map((monthKey) => {
       const nextKey = nextMonthKey(monthKey)
       const monthFuel = data.fuel
         .filter((r) => r.date >= monthKey && r.date < nextKey)
@@ -205,7 +208,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
 
       return { month: monthKey, lpm }
     })
-  }, [data, period])
+  }, [data, range])
 
   const handlePrint = () => {
     window.print()
@@ -237,10 +240,10 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       <div className="no-print">
         <PageHeader
           title={t('Reports')}
-          subtitle={`${vehicle.name} · ${t(labelFor(period))}`}
+          subtitle={`${vehicle.name} · ${range.label}`}
           actions={
             <>
-              <Tabs tabs={PERIODS.map((p) => ({ ...p, label: t(p.label) }))} value={period} onChange={(k) => setPeriod(k as PeriodKey)} />
+              <Tabs tabs={PERIOD_PRESETS} value={range.key} onChange={(k) => setPeriod(k as PeriodPreset)} />
               <Button variant="outline" size="sm" onClick={onGoToVehicle}>
                 <ChevronDown className="size-3.5" /> {t('Change vehicle')}
               </Button>
@@ -257,7 +260,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
           {vehicle.name} — {t('Report')}
         </h1>
         <p className="text-muted">
-          {t(labelFor(period))} · {t('Generated')} {formatDate(todayISO())}
+          {range.label} · {t('Generated')} {formatDate(todayISO())}
         </p>
       </div>
 
@@ -272,7 +275,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs text-muted">
-                  {t('Net profit for')} · {t(labelFor(period))}
+                  {t('Net profit for')} · {range.label}
                 </p>
                 <p
                   className={`mt-1 text-4xl font-display font-extrabold tracking-tight tabular-nums ${
@@ -355,7 +358,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
           {/* Charts Row 1: Monthly Income vs Expenses */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 animate-slide-up delay-150">
             <Card className="hover:shadow-md transition-shadow duration-300">
-              <CardHeader title={t('Monthly Income vs Expenses')} subtitle={t(labelFor(period))} />
+              <CardHeader title={t('Monthly Income vs Expenses')} subtitle={range.label} />
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart
@@ -428,7 +431,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
 
             {/* Charts Row 1: Income by Source Pie */}
             <Card className="hover:shadow-md transition-shadow duration-300">
-              <CardHeader title={t('Income by Source')} subtitle={t(labelFor(period))} />
+              <CardHeader title={t('Income by Source')} subtitle={range.label} />
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -465,7 +468,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
           {/* Charts Row 2: Cost Distribution + Fuel Consumption */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 animate-slide-up delay-200">
             <Card className="hover:shadow-md transition-shadow duration-300">
-              <CardHeader title={t('Cost Distribution')} subtitle={t(labelFor(period))} />
+              <CardHeader title={t('Cost Distribution')} subtitle={range.label} />
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -499,7 +502,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             </Card>
 
             <Card className="hover:shadow-md transition-shadow duration-300">
-              <CardHeader title={t('Fuel Consumption (L/100km)')} subtitle={t(labelFor(period))} />
+              <CardHeader title={t('Fuel Consumption (L/100km)')} subtitle={range.label} />
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
@@ -545,7 +548,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
 
           {/* Charts Row 3: Monthly Stacked Cost Bars */}
           <Card className="mt-4 animate-slide-up delay-300 hover:shadow-md transition-shadow duration-300">
-            <CardHeader title={t('Monthly Cost Breakdown (Stacked)')} subtitle={t(labelFor(period))} />
+            <CardHeader title={t('Monthly Cost Breakdown (Stacked)')} subtitle={range.label} />
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart
@@ -607,7 +610,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
 
           {/* Summary table */}
           <Card className="mt-4">
-            <CardHeader title={t('Period Summary')} subtitle={`${t(labelFor(period))} · ${vehicle.name}`} />
+            <CardHeader title={t('Period Summary')} subtitle={`${range.label} · ${vehicle.name}`} />
             <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
               <div>
                 <div className="text-xs text-muted">{t('Total Income')}</div>
