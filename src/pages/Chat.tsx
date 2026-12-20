@@ -11,6 +11,7 @@ import {
   MAINTENANCE_CATEGORIES,
 } from '../lib/catalog'
 import { computeAggregates } from '../lib/calc'
+import { addMonthsISO, todayISO } from '../lib/format'
 import type {
   ExpenseRecord,
   FuelRecord,
@@ -21,7 +22,7 @@ import type {
 } from '../lib/types'
 
 // Last-12-month stats per vehicle, for the system prompt
-const STATS_PERIOD = '1y'
+const STATS_MONTHS_BACK = 12
 const fmt = (n: number, d = 1) => n.toFixed(d)
 
 const MAX_HISTORY = 12
@@ -35,7 +36,8 @@ const SUGGESTIONS = [
 
 function vehicleStatsLine(v: Vehicle, settings: UserSettings | null, s: StatsAccessors): string {
   const currency = settings?.currency ?? 'USD'
-  const a = computeAggregates(s.fuelFor(v.id), s.serviceHistoryFor(v.id), s.expensesFor(v.id), s.incomeFor(v.id), STATS_PERIOD)
+  const from = addMonthsISO(todayISO(), -STATS_MONTHS_BACK)
+  const a = computeAggregates(s.fuelFor(v.id), s.serviceHistoryFor(v.id), s.expensesFor(v.id), s.incomeFor(v.id), from, todayISO())
   return [
     `- ${v.name}: ${v.make} ${v.model} ${v.year || '(year n/a)'}, vehicle_id ${v.id}`,
     `  odometer ${v.current_odometer} km`,

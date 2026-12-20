@@ -243,7 +243,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
           subtitle={`${vehicle.name} · ${range.label}`}
           actions={
             <>
-              <Tabs tabs={PERIOD_PRESETS} value={range.key} onChange={(k) => setPeriod(k as PeriodPreset)} />
+              <Tabs tabs={PERIOD_PRESETS} value={range.preset} onChange={(k) => setPeriod(k as PeriodPreset)} />
               <Button variant="outline" size="sm" onClick={onGoToVehicle}>
                 <ChevronDown className="size-3.5" /> {t('Change vehicle')}
               </Button>

@@ -409,7 +409,7 @@ export function ProfitabilityPage({ onGoToVehicle }: { onGoToVehicle: () => void
         subtitle={range.label}
         actions={
           <>
-            <Tabs tabs={PERIOD_PRESETS} value={range.key} onChange={(k) => setPeriod(k as PeriodPreset)} />
+            <Tabs tabs={PERIOD_PRESETS} value={range.preset} onChange={(k) => setPeriod(k as PeriodPreset)} />
             <Select
               value={scope}
               onChange={(e) => setScope(e.target.value as Scope)}

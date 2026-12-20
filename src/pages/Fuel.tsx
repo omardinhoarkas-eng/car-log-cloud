@@ -25,7 +25,7 @@ import { downloadCsv, downloadXlsx } from '../lib/exporters'
 import { displayDistance, formatDate, formatCurrency, formatNumber, todayISO, unitLabel } from '../lib/format'
 import type { FuelRecord } from '../lib/types'
 import { useI18n } from '../context/i18n'
-import { usePeriod, PERIOD_PRESETS } from '../lib/period'
+import { usePeriod, PERIOD_PRESETS, type PeriodPreset } from '../lib/period'
 
 const DECIMAL_PLACES = 2
 const ZERO_COST_THRESHOLD = 0

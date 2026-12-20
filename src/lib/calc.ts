@@ -115,67 +115,6 @@ export interface PeriodAggregates {
   fuelRecords: number
 }
 
-export function inPeriod(date: string, from: string): boolean {
-  return date >= from && date <= todayISO()
-}
-
-export function inRange(date: string, from: string, to: string): boolean {
-  return date >= from && date <= to
-}
-
-/**
- * Distance driven for the period: max(odometer) − min(odometer) across the
- * period's fuel records; 0 when fewer than 2 records.
- */
-export function distanceDriven(fuel: FuelRecord[], from: string): number {
-  const inP = fuel.filter((r) => inPeriod(r.date, from))
-  if (inP.length < MIN_PAIR) return 0
-  const oms = inP.map((r) => Number(r.odometer))
-  return Math.max(...oms) - Math.min(...oms)
-}
-
-/**
- * Distance from explicit odometer readings (preferred over fuel-derived):
- * max − min reading inside [from, to]; null when fewer than 2.
- */
-export function distanceFromReadings(
-  readings: OdometerReading[],
-  from: string,
-  to: string,
-): number | null {
-  const inP = readings.filter((r) => inRange(r.recorded_at.slice(0, ISO_DATE_LEN), from, to))
-  if (inP.length < MIN_PAIR) return null
-  const vals = inP.map((r) => Number(r.reading))
-  const dist = Math.max(...vals) - Math.min(...vals)
-  return dist > 0 ? dist : null
-}
-
-export function avgFuelConsumptionLpm(fuel: FuelRecord[], from: string): number | null {
-  const fills = fuel
-    .filter((r) => inPeriod(r.date, from))
-    .filter((r) => Number(r.full_tank) && Number(r.quantity_l) > 0)
-    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
-  // Consecutive full-tank refills: litres over km between the two fills.
-  const totals = fills.reduce<{ litres: number; km: number }>((acc, r, i) => {
-    if (i === 0) return acc
-    const span = Number(r.odometer) - Number(fills[i - 1].odometer)
-    return {
-      litres: acc.litres + Number(r.quantity_l),
-      km: acc.km + (span > 0 ? span : 0),
-    }
-  }, { litres: 0, km: 0 })
-  if (fills.length < MIN_PAIR || totals.km <= 0) return null
-  return (totals.litres / totals.km) * PER_100_KM
-}
-
-/** Per-record computed full-tank consumption (l/100 km). */
-export function recordConsumptionLpm(prev: FuelRecord | null, curr: FuelRecord): number | null {
-  if (!prev || !Number(curr.full_tank)) return null
-  const km = Number(curr.odometer) - Number(prev.odometer)
-  if (km <= 0 || Number(curr.quantity_l) <= 0) return null
-  return (Number(curr.quantity_l) / km) * PER_100_KM
-}
-
 export function computeAggregates(
   fuel: FuelRecord[],
   maintenance: MaintenanceRecord[],
