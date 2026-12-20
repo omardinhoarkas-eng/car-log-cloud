@@ -9,11 +9,14 @@ import {
   Card,
   CardHeader,
   EmptyState,
+  ExportButtons,
   Kpi,
   PageHeader,
   Tabs,
 } from '../components/ui'
 import { computeAggregates, inRange } from '../lib/calc'
+import { downloadCsv, downloadXlsx } from '../lib/exporters'
+import type { SheetSpec } from '../lib/exporters'
 import {
   displayDistance,
   formatCurrency,
@@ -136,7 +139,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   // Monthly data for charts
   const monthlyData = useMemo(() => {
     if (!data) return []
-    const fromMonth = range.from === '0000-01-01' ? minRecordMonth(data) : range.from.slice(0, ISO_MONTH_LEN) + '-01'
+    const fromMonth = range.from === '0001-01-01' ? minRecordMonth(data) : range.from.slice(0, ISO_MONTH_LEN) + '-01'
     return generateMonthKeys(fromMonth).map((monthKey) => {
       const nextKey = nextMonthKey(monthKey)
       const between = (date: string) => date >= monthKey && date < nextKey
@@ -149,6 +152,19 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       }
     })
   }, [data, range])
+
+  const exportSpec = useMemo<SheetSpec>(
+    () => ({
+      entity: 'Report',
+      headers: ['Month', 'Income', 'Fuel', 'Maintenance', 'Other'],
+      rows: monthlyData.map((d) => [d.month, round2(d.income), round2(d.fuel), round2(d.maintenance), round2(d.other)]),
+    }),
+    [monthlyData],
+  )
+
+  function round2(v: number): number {
+    return Math.round(v * PCT) / PCT
+  }
 
   // Income by source
   const incomeBySource = useMemo(() => {
@@ -183,7 +199,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   // Fuel consumption monthly
   const fuelConsumptionMonthly = useMemo(() => {
     if (!data) return []
-    const fromMonth = range.from === '0000-01-01' ? minRecordMonth(data) : range.from.slice(0, ISO_MONTH_LEN) + '-01'
+    const fromMonth = range.from === '0001-01-01' ? minRecordMonth(data) : range.from.slice(0, ISO_MONTH_LEN) + '-01'
     return generateMonthKeys(fromMonth).map((monthKey) => {
       const nextKey = nextMonthKey(monthKey)
       const monthFuel = data.fuel
@@ -250,6 +266,12 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
               <Button onClick={handlePrint}>
                 <Printer className="size-3.5 me-1.5" /> {t('Print report')}
               </Button>
+              <ExportButtons
+                hasRows={monthlyData.length > 0}
+                entity={t('Report')}
+                onCsv={() => downloadCsv(exportSpec)}
+                onXlsx={() => downloadXlsx(exportSpec)}
+              />
             </>
           }
         />
