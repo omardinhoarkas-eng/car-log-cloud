@@ -175,6 +175,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           /* ignore */
         }
       }
+    } catch (e) {
+      // Keep last-known data; the next realtime event retries.
+      console.warn('[car-log] reload failed', e)
     } finally {
       if (!background) setLoading(false)
     }
@@ -373,6 +376,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setIncome((rows) => rows.filter((r) => r.vehicle_id !== id))
         setOdometerReadings((rows) => rows.filter((r) => r.vehicle_id !== id))
         setDriverShifts((rows) => rows.filter((r) => r.vehicle_id !== id))
+        setBudgets((rows) => rows.filter((r) => r.vehicle_id !== id))
         setVehicles((rows) => {
           const remaining = rows.filter((r) => r.id !== id)
           setActiveVehicleId((cur) => (cur === id ? remaining[0]?.id ?? null : cur))

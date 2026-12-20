@@ -68,7 +68,8 @@ export function addMonthsISO(iso: string, months: number): string {
   // Clamp day-of-month so e.g. Jan 31 + 1 month -> Feb 28/29.
   const lastDay = new Date(ny, nm + 1, 0).getDate()
   const nd = Math.min(d.getDate(), lastDay)
-  return new Date(ny, nm, nd).toISOString().slice(0, ISO_DATE_LEN)
+  // UTC midnight so tz offset can't shift the date (matches todayISO).
+  return new Date(Date.UTC(ny, nm, nd)).toISOString().slice(0, ISO_DATE_LEN)
 }
 
 export function addDaysISO(iso: string, days: number): string {

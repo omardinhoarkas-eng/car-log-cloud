@@ -23,7 +23,6 @@ import {
 } from '../lib/calc'
 import {
   formatCurrency,
-  formatNumber,
   formatDate,
   displayDistance,
   todayISO,
@@ -536,7 +535,7 @@ export function ProfitabilityPage({ onGoToVehicle }: { onGoToVehicle: () => void
                 <div>
                   <p className="font-medium">{t('Some income is unclassified')}</p>
                   <p>
-                    {formatNumber(p.unclassifiedIncome)} {currency}{' '}
+                    {formatCurrency(p.unclassifiedIncome, currency)}{' '}
                     {t('was recorded without a breakdown and is included in net income.')}
                   </p>
                 </div>
