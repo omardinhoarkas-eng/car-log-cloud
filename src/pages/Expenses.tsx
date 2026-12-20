@@ -44,6 +44,8 @@ import {
   Tabs,
 } from '../components/ui'
 import { EXPENSE_CATEGORIES, expenseLabel } from '../lib/catalog'
+import { inRange } from '../lib/calc'
+import { usePeriod, PERIOD_PRESETS, type PeriodPreset } from '../lib/period'
 import { downloadCsv, downloadXlsx } from '../lib/exporters'
 import { displayDistance, formatDate, formatCurrency, formatNumber, todayISO, unitLabel } from '../lib/format'
 import type { ExpenseCategory, ExpenseRecord } from '../lib/types'
@@ -64,6 +66,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   } = useData()
   const { toast } = useToast()
   const { t } = useI18n()
+  const [range, setPeriod] = usePeriod()
 
   const currency = settings?.currency ?? 'EGP'
   const unit = settings?.distance_unit ?? 'km'
@@ -87,13 +90,18 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const vehicleId = activeVehicle?.id ?? ''
   const records = useMemo(() => expensesFor(vehicleId), [expensesFor, vehicleId])
 
+  const periodRecords = useMemo(
+    () => records.filter((r) => inRange(r.date, range.from, range.to)),
+    [records, range.from, range.to]
+  )
+
   const recordsDesc = useMemo(() => {
-    return records.slice().sort((a, b) => {
+    return periodRecords.slice().sort((a, b) => {
       const dateA = a.date ?? ''
       const dateB = b.date ?? ''
       return dateB.localeCompare(dateA)
     })
-  }, [records])
+  }, [periodRecords])
 
   // Budget state - derive map from context `budgets` array
   const budgetsMap = useMemo(() => {
@@ -132,12 +140,12 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       EXPENSE_CATEGORIES.map((c) => [c.value, 0])
     ) as Record<ExpenseCategory, number>
     let total = 0
-    records.forEach((r) => {
+    periodRecords.forEach((r) => {
       byCat[r.category] = (byCat[r.category] ?? 0) + Number(r.amount)
       total += Number(r.amount)
     })
     return { total, byCat }
-  }, [records])
+  }, [periodRecords])
 
   const openAdd = () => {
     setEditingRecord(null)
@@ -277,6 +285,11 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         subtitle={`Spending and budgets for ${activeVehicle.name}`}
         actions={
           <>
+            <Tabs
+              tabs={PERIOD_PRESETS.map((p) => ({ ...p, label: t(p.label) }))}
+              value={range.preset}
+              onChange={(k) => setPeriod(k as PeriodPreset)}
+            />
             {tab === 'budgets' ? (
               <ExportButtons
                 hasRows={EXPENSE_CATEGORIES.length > 0}
@@ -286,7 +299,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
               />
             ) : (
               <ExportButtons
-                hasRows={records.length > 0}
+                hasRows={periodRecords.length > 0}
                 entity={t('Expense Records')}
                 onCsv={() => downloadCsv(exportSpec)}
                 onXlsx={() => downloadXlsx(exportSpec)}
@@ -305,7 +318,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         <Kpi
           label={t('Total expenses')}
           value={formatCurrency(totals.total, currency)}
-          sub={`${records.length} records`}
+          sub={`${periodRecords.length} records`}
           icon={Wallet}
           tone="neg"
         />
@@ -363,7 +376,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
       <div className="mt-4 flex items-center justify-between border-b border-hair pb-3">
         <Tabs
           tabs={[
-            { key: 'records', label: `${t('Records')} (${records.length})` },
+            { key: 'records', label: `${t('Records')} (${periodRecords.length})` },
             { key: 'budgets', label: `${t('Budgets')} (${setBudgetCount})` },
           ]}
           value={tab}
@@ -379,7 +392,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             </Card>
           )
         }
-        if (tab === 'records' && records.length === 0) {
+        if (tab === 'records' && periodRecords.length === 0) {
           return (
             <EmptyState
               className="mt-4"
