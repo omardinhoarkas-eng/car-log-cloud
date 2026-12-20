@@ -1,5 +1,16 @@
 import { useMemo, useState } from 'react'
-import { Car, Plus } from 'lucide-react'
+import { Car, Plus, ChevronDown, ChevronUp } from 'lucide-react'
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Bar,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from 'recharts'
 import { useData } from '../context/data'
 import { useI18n } from '../context/i18n'
 import { AddVehicleModal } from '../components/AddVehicleModal'
@@ -19,6 +30,63 @@ import { usePeriod, PERIOD_PRESETS } from '../lib/period'
 import type { PeriodPreset } from '../lib/types'
 
 const PERCENTAGE_MULTIPLIER = 100
+
+// Chart constants (mirrored from Reports.tsx so both charts share tokens)
+const CHART_COLORS = {
+  income: 'var(--pos)',
+  fuel: 'var(--fuel)',
+  maintenance: 'var(--maint)',
+  other: 'var(--neg)',
+}
+const TICK_FONT = 11
+const BAR_RADIUS = 4
+const PAD_LEN = 2
+const YEAR_SLICE = 2
+const MONTHS_IN_YEAR = 12
+const MONTH_KEY_LEN = 7
+const ISO_MONTH_LEN = 7
+const ALL_TIME_START = '0001-01-01'
+const TOOLTIP_STYLE = {
+  backgroundColor: 'var(--surface)',
+  border: '1px solid var(--hair)',
+  borderRadius: '8px',
+}
+
+function monthKeyFromDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(PAD_LEN, '0')}`
+}
+
+function nextMonthKey(monthKey: string): string {
+  const d = new Date(monthKey + '-01')
+  return monthKeyFromDate(new Date(d.getFullYear(), d.getMonth() + 1, 1))
+}
+
+function generateMonthKeys(fromIso: string): string[] {
+  const start = new Date(fromIso)
+  const now = new Date()
+  const sy = start.getFullYear()
+  const sm = start.getMonth()
+  const ey = now.getFullYear()
+  const em = now.getMonth()
+  const count = (ey - sy) * MONTHS_IN_YEAR + (em - sm) + 1
+  return Array.from({ length: count }, (_, i) => monthKeyFromDate(new Date(sy, sm + i, 1)))
+}
+
+function minRecordMonth(d: {
+  fuel: { date: string }[]
+  maintenance: { date: string }[]
+  expenses: { date: string }[]
+  income: { date: string }[]
+}): string {
+  // all-time period must not enumerate months from year 1 — start at the first record month
+  const dates = [...d.fuel, ...d.maintenance, ...d.expenses, ...d.income].map((r) => r.date)
+  return dates.length ? dates.reduce((a, b) => (b < a ? b : a)).slice(0, MONTH_KEY_LEN) : monthKeyFromDate(new Date())
+}
+
+function monthLabel(v: string): string {
+  const [y, m] = v.split('-')
+  return `${m}/${y.slice(YEAR_SLICE)}`
+}
 
 export function Dashboard({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const {
@@ -46,6 +114,23 @@ export function Dashboard({ onGoToVehicle }: { onGoToVehicle: () => void }) {
     const agg = computeAggregates(fuel, maintenance, expenses, income, range.from, range.to)
     return { fuel, maintenance, expenses, income, agg }
   }, [activeVehicle, fuelFor, serviceHistoryFor, expensesFor, incomeFor, range])
+
+  // Monthly income vs expenses for the chart (same bucketing as Reports)
+  const monthlyData = useMemo(() => {
+    if (!data) return []
+    const fromMonth = range.from === ALL_TIME_START ? minRecordMonth(data) : range.from.slice(0, ISO_MONTH_LEN) + '-01'
+    return generateMonthKeys(fromMonth).map((monthKey) => {
+      const nextKey = nextMonthKey(monthKey)
+      const between = (date: string) => date >= monthKey && date < nextKey
+      return {
+        month: monthKey,
+        income: data.income.filter((r) => between(r.date)).reduce((s, r) => s + Number(r.amount), 0),
+        fuel: data.fuel.filter((r) => between(r.date)).reduce((s, r) => s + Number(r.total_amount), 0),
+        maintenance: data.maintenance.filter((r) => between(r.date)).reduce((s, r) => s + Number(r.cost), 0),
+        other: data.expenses.filter((r) => between(r.date)).reduce((s, r) => s + Number(r.amount), 0),
+      }
+    })
+  }, [data, range])
 
   if (!activeVehicle) {
     return (
@@ -176,19 +261,104 @@ export function Dashboard({ onGoToVehicle }: { onGoToVehicle: () => void }) {
             </div>
           )}
 
-          {/* Two small cards: cost per km / income per km */}
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          {/* KPI row (mirrors Reports) */}
+          <div className="mt-3 grid grid-cols-2 gap-3 animate-slide-up">
             <Kpi
-              label={t('Cost per km')}
+              label={t('Income')}
+              value={formatCurrency(a.totalIncome, currency)}
+              sub={t('Total earnings')}
+              icon={ChevronUp}
+              tone="pos"
+            />
+            <Kpi
+              label={t('Expenses')}
+              value={formatCurrency(a.totalExpenses, currency)}
+              sub={`Fuel ${formatCurrency(a.totalFuel, currency)} · ${t('Maint')} ${formatCurrency(a.totalMaintenance, currency)}`}
+              icon={ChevronDown}
+              tone="neg"
+            />
+            <Kpi
+              label={t('Cost/km')}
               value={a.costPerKm === null ? '—' : formatCurrency(a.costPerKm, currency)}
               sub={a.distanceKm === null ? t('Needs ≥2 fuel records') : undefined}
+              icon={ChevronDown}
+              tone="neutral"
             />
             <Kpi
-              label={t('Income per km')}
-              value={a.incomePerKm === null ? '—' : formatCurrency(a.incomePerKm, currency)}
-              sub={a.distanceKm === null ? t('Needs ≥2 fuel records') : undefined}
+              label={t('Avg Consumption')}
+              value={a.avgFuelLpm !== null ? `${formatNumber(a.avgFuelLpm)} ${t('L/100km')}` : '—'}
+              sub={t('Full-tank method')}
+              icon={ChevronDown}
+              tone="warn"
             />
           </div>
+
+          {/* Monthly Income vs Expenses */}
+          {!noData && (
+            <Card className="mt-4 animate-slide-up delay-150">
+              <CardHeader title={t('Monthly Income vs Expenses')} subtitle={range.label} />
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={monthlyData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-hair" />
+                    <XAxis
+                      dataKey="month"
+                      tickFormatter={monthLabel}
+                      tick={{ fill: 'currentColor', fontSize: TICK_FONT }}
+                      axisLine={{ stroke: 'currentColor' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tickFormatter={(v) => formatCurrency(v, currency)}
+                      tick={{ fill: 'currentColor', fontSize: TICK_FONT }}
+                      axisLine={{ stroke: 'currentColor' }}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      formatter={(v: number) => [formatCurrency(v, currency), '']}
+                      labelFormatter={monthLabel}
+                      contentStyle={TOOLTIP_STYLE}
+                    />
+                    <Legend />
+                    <Area
+                      type="monotone"
+                      dataKey="income"
+                      name={t('Income')}
+                      stroke={CHART_COLORS.income}
+                      fill={CHART_COLORS.income}
+                      fillOpacity={0.15}
+                      strokeWidth={2}
+                      className="animate-chart-draw"
+                    />
+                    <Bar
+                      dataKey="fuel"
+                      name={t('Fuel')}
+                      fill={CHART_COLORS.fuel}
+                      fillOpacity={0.6}
+                      radius={[BAR_RADIUS, BAR_RADIUS, 0, 0]}
+                      className="animate-bar-grow"
+                    />
+                    <Bar
+                      dataKey="maintenance"
+                      name={t('Maintenance')}
+                      fill={CHART_COLORS.maintenance}
+                      fillOpacity={0.6}
+                      radius={[BAR_RADIUS, BAR_RADIUS, 0, 0]}
+                      className="animate-bar-grow"
+                    />
+                    <Bar
+                      dataKey="other"
+                      name={t('Other')}
+                      fill={CHART_COLORS.other}
+                      fillOpacity={0.6}
+                      radius={[BAR_RADIUS, BAR_RADIUS, 0, 0]}
+                      className="animate-bar-grow"
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          )}
 
           {noData ? (
             <Card className="mt-3">
