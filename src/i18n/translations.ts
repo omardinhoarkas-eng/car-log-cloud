@@ -128,6 +128,12 @@ export const ar: Record<string, string> = {
   'This week': 'هذا الأسبوع',
   'This year': 'هذه السنة',
   'Custom range': 'نطاق مخصص',
+  'Period': 'الفترة',
+  'From': 'من',
+  'To': 'إلى',
+  'Apply': 'تطبيق',
+  'Previous month': 'الشهر السابق',
+  'Next month': 'الشهر التالي',
 
   // ---------- Dashboard ----------
   'Pick a vehicle to see its numbers': 'اختر سيارة لعرض أرقامها',
