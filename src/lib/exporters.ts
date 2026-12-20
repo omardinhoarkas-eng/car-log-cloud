@@ -20,10 +20,10 @@ import type {
 export function toCsv(headers: string[], rows: (string | number | null | undefined)[][]): string {
   const esc = (v: string | number | null | undefined): string => {
     const s = v == null ? '' : String(v)
+    // Quotes a field only when it holds a comma, quote or line break — matches `"a,b"`, rejects `plain`; embedded quotes are then doubled — matches `"x"` into `""x""`. testers: https://regex101.com/?regex=%5B%22%2C%5Cr%5Cn%5D&testString=a%2Cb&expressionFlags=g https://regex101.com/?regex=%22&testString=%22x%22&expressionFlags=g
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const lines = [headers.map(esc).join(',')]
-  for (const row of rows) lines.push(row.map(esc).join(','))
+  const lines = [headers.map(esc).join(','), ...rows.map((row) => row.map(esc).join(','))]
   return `${lines.join('\r\n')}\r\n`
 }
 
@@ -33,6 +33,7 @@ export function withBom(csv: string): string {
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {
+  const REVOKE_DELAY_MS = 1000
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -40,7 +41,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS)
 }
 
 export interface SheetSpec {
@@ -48,6 +49,10 @@ export interface SheetSpec {
   headers: string[]
   rows: (string | number | null | undefined)[][]
 }
+
+/* eslint-disable ts-patterns/no-magic-numbers */
+const SHEET_NAME_LEN = 31 // Excel's sheet-name limit
+/* eslint-enable ts-patterns/no-magic-numbers */
 
 export function downloadCsv(spec: SheetSpec): void {
   const csv = withBom(toCsv(spec.headers, spec.rows))
@@ -57,8 +62,18 @@ export function downloadCsv(spec: SheetSpec): void {
 export function downloadXlsx(spec: SheetSpec): void {
   const ws = XLSX.utils.aoa_to_sheet([spec.headers, ...spec.rows])
   const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, spec.entity.slice(0, 31) || 'Sheet1')
+  XLSX.utils.book_append_sheet(wb, ws, spec.entity.slice(0, SHEET_NAME_LEN) || 'Sheet1')
   XLSX.writeFile(wb, `${stamp()}_${entitySlug(spec.entity)}.xlsx`)
+}
+
+/** One workbook, one sheet per spec — used for the full-data backup so the browser gets a single download instead of eight. */
+export function downloadXlsxAll(specs: SheetSpec[]): void {
+  const wb = XLSX.utils.book_new()
+  specs.forEach((s) => {
+    const ws = XLSX.utils.aoa_to_sheet([s.headers, ...s.rows])
+    XLSX.utils.book_append_sheet(wb, ws, s.entity.slice(0, SHEET_NAME_LEN) || 'Sheet1')
+  })
+  XLSX.writeFile(wb, `${stamp()}_car_log_backup.xlsx`)
 }
 
 async function fetchAllData() {
@@ -204,56 +219,61 @@ function settingsRows(s: UserSettings | null): (string | number | null | undefin
 export async function exportAllData(): Promise<void> {
   const data = await fetchAllData()
 
-  downloadCsv({
-    entity: 'Vehicles',
-    headers: ['id', 'name', 'plate', 'make', 'model', 'year', 'color', 'purchase_price', 'purchase_date', 'current_odometer', 'notes', 'created_at'],
-    rows: vehicleRows(data.vehicles),
-  })
-  downloadCsv({
-    entity: 'Fuel Records',
-    headers: ['id', 'vehicle_id', 'date', 'odometer', 'quantity_l', 'price_per_litre', 'total_amount', 'full_tank', 'fuel_type', 'station', 'notes', 'created_at'],
-    rows: fuelRows(data.fuel),
-  })
-  downloadCsv({
-    entity: 'Maintenance Schedules',
-    headers: ['id', 'vehicle_id', 'category', 'interval_km', 'interval_months', 'last_service_odometer', 'last_service_date', 'enabled', 'notes', 'created_at'],
-    rows: scheduleRows(data.schedules),
-  })
-  downloadCsv({
-    entity: 'Service History',
-    headers: ['id', 'vehicle_id', 'date', 'odometer', 'category', 'description', 'cost', 'provider', 'notes', 'created_at'],
-    rows: serviceRows(data.serviceHistory),
-  })
-  downloadCsv({
-    entity: 'Expenses',
-    headers: ['id', 'vehicle_id', 'date', 'category', 'description', 'provider', 'notes', 'amount', 'created_at'],
-    rows: expenseRows(data.expenses),
-  })
-  downloadCsv({
-    entity: 'Budgets',
-    headers: ['id', 'vehicle_id', 'category', 'amount', 'period', 'created_at'],
-    rows: budgetRows(data.budgets),
-  })
-  downloadCsv({
-    entity: 'Income',
-    headers: ['id', 'vehicle_id', 'date', 'source', 'description', 'notes', 'amount', 'created_at'],
-    rows: incomeRows(data.income),
-  })
+  const specs: SheetSpec[] = [
+    {
+      entity: 'Vehicles',
+      headers: ['id', 'name', 'plate', 'make', 'model', 'year', 'color', 'purchase_price', 'purchase_date', 'current_odometer', 'notes', 'created_at'],
+      rows: vehicleRows(data.vehicles),
+    },
+    {
+      entity: 'Fuel Records',
+      headers: ['id', 'vehicle_id', 'date', 'odometer', 'quantity_l', 'price_per_litre', 'total_amount', 'full_tank', 'fuel_type', 'station', 'notes', 'created_at'],
+      rows: fuelRows(data.fuel),
+    },
+    {
+      entity: 'Maintenance Schedules',
+      headers: ['id', 'vehicle_id', 'category', 'interval_km', 'interval_months', 'last_service_odometer', 'last_service_date', 'enabled', 'notes', 'created_at'],
+      rows: scheduleRows(data.schedules),
+    },
+    {
+      entity: 'Service History',
+      headers: ['id', 'vehicle_id', 'date', 'odometer', 'category', 'description', 'cost', 'provider', 'notes', 'created_at'],
+      rows: serviceRows(data.serviceHistory),
+    },
+    {
+      entity: 'Expenses',
+      headers: ['id', 'vehicle_id', 'date', 'category', 'description', 'provider', 'notes', 'amount', 'created_at'],
+      rows: expenseRows(data.expenses),
+    },
+    {
+      entity: 'Budgets',
+      headers: ['id', 'vehicle_id', 'category', 'amount', 'period', 'created_at'],
+      rows: budgetRows(data.budgets),
+    },
+    {
+      entity: 'Income',
+      headers: ['id', 'vehicle_id', 'date', 'source', 'description', 'notes', 'amount', 'created_at'],
+      rows: incomeRows(data.income),
+    },
+  ]
   if (data.settings) {
-    downloadCsv({
+    specs.push({
       entity: 'Settings',
       headers: ['user_id', 'currency', 'distance_unit', 'notifications_enabled', 'browser_notifications', 'reminder_threshold_km', 'created_at'],
       rows: settingsRows(data.settings),
     })
   }
+  downloadXlsxAll(specs)
 }
 
 function stamp(): string {
+  const PAD = 2
   const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
+  const p = (n: number) => String(n).padStart(PAD, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
 function entitySlug(entity: string): string {
+  // Turn "Fuel Records" into "fuel_records" — matches `a-b c` into `a_b_c`, rejects `a-b!` (the `!` is consumed with the run of separators, leaving no trailing/leading underscore). testers: https://regex101.com/?regex=%5B%5Ea-z0-9%5D%2B&testString=a%20b https://regex101.com/?regex=%5E_%7C_%24&testString=_x_
   return entity.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
 }
