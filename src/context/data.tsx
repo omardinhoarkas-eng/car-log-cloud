@@ -203,16 +203,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   // Cross-device realtime: any change to the user's data in another tab/device
   // triggers a full refetch. (Supabase RLS scopes postgres_changes per user.)
+  // Trailing debounce coalesces bursts: one write lands as several
+  // postgres_changes events, and each would otherwise fire a full 10-table reload.
+  const DEBOUNCE_MS = 400
   useEffect(() => {
     if (!userId) return
     const sb = supabase
     if (!sb) return
+    let timer: ReturnType<typeof setTimeout> | null = null
     const ch = sb.channel(`carlog-realtime-${userId}`)
     ch.on('postgres_changes', { event: '*', schema: 'public' }, () => {
-      void reload(true)
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => {
+        timer = null
+        void reload(true)
+      }, DEBOUNCE_MS)
     })
     ch.subscribe()
     return () => {
+      if (timer) clearTimeout(timer)
       void sb.removeChannel(ch)
     }
   }, [userId, reload])
