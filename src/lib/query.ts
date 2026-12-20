@@ -30,6 +30,41 @@ function numMap<T extends Record<string, unknown>>(
   ) as T
 }
 
+const PAGE_SIZE = 1000
+
+// PostgREST caps a range-less request at 1000 rows, so pages are walked until one comes back short.
+// Recursion instead of a loop keeps each page a fresh request with no shared cursor state.
+async function fetchPage<T>(
+  table: string,
+  order: string,
+  ascending: boolean,
+  vehicleId: string | undefined,
+  from: number,
+  acc: T[],
+): Promise<T[]> {
+  if (!supabase) return acc
+  let q = supabase
+    .from(table)
+    .select('*')
+    .order(order, { ascending })
+    .range(from, from + PAGE_SIZE - 1)
+  if (vehicleId) q = q.eq('vehicle_id', vehicleId)
+  const { data, error } = await q
+  if (error) throw error
+  const rows = (data ?? []) as T[]
+  if (rows.length < PAGE_SIZE) return [...acc, ...rows]
+  return fetchPage(table, order, ascending, vehicleId, from + PAGE_SIZE, acc.concat(rows))
+}
+
+async function fetchAll<T>(
+  table: string,
+  order: string,
+  ascending = true,
+  vehicleId?: string,
+): Promise<T[]> {
+  return fetchPage(table, order, ascending, vehicleId, 0, [])
+}
+
 export const queries = {
   async vehicles(): Promise<Vehicle[]> {
     if (!supabase) return []
@@ -45,44 +80,32 @@ export const queries = {
 
   async fuel(vehicleId?: string): Promise<FuelRecord[]> {
     if (!supabase) return []
-    let q = supabase.from('fuel_records').select('*').order('date')
-    if (vehicleId) q = q.eq('vehicle_id', vehicleId)
-    const { data, error } = await q
-    if (error) throw error
-    return (data ?? []).map((r) =>
-      numMap(r as Record<string, unknown>, ['odometer', 'quantity_l', 'price_per_litre', 'total_amount']) as unknown as FuelRecord,
+    const rows = await fetchAll<Record<string, unknown>>('fuel_records', 'date', true, vehicleId)
+    return rows.map((r) =>
+      numMap(r, ['odometer', 'quantity_l', 'price_per_litre', 'total_amount']) as unknown as FuelRecord,
     )
   },
 
   async maintenanceSchedules(vehicleId?: string): Promise<MaintenanceSchedule[]> {
     if (!supabase) return []
-    let q = supabase.from('maintenance_schedules').select('*').order('category')
-    if (vehicleId) q = q.eq('vehicle_id', vehicleId)
-    const { data, error } = await q
-    if (error) throw error
-    return (data ?? []).map((r) =>
-      numMap(r as Record<string, unknown>, ['interval_km', 'interval_months', 'last_service_odometer']) as unknown as MaintenanceSchedule,
+    const rows = await fetchAll<Record<string, unknown>>('maintenance_schedules', 'category', true, vehicleId)
+    return rows.map((r) =>
+      numMap(r, ['interval_km', 'interval_months', 'last_service_odometer']) as unknown as MaintenanceSchedule,
     )
   },
 
   async maintenanceRecords(vehicleId?: string): Promise<MaintenanceRecord[]> {
     if (!supabase) return []
-    let q = supabase.from('maintenance_records').select('*').order('date')
-    if (vehicleId) q = q.eq('vehicle_id', vehicleId)
-    const { data, error } = await q
-    if (error) throw error
-    return (data ?? []).map((r) =>
-      numMap(r as Record<string, unknown>, ['odometer', 'cost']) as unknown as MaintenanceRecord,
+    const rows = await fetchAll<Record<string, unknown>>('maintenance_records', 'date', true, vehicleId)
+    return rows.map((r) =>
+      numMap(r, ['odometer', 'cost']) as unknown as MaintenanceRecord,
     )
   },
 
   async expenses(vehicleId?: string): Promise<ExpenseRecord[]> {
     if (!supabase) return []
-    let q = supabase.from('expense_records').select('*').order('date')
-    if (vehicleId) q = q.eq('vehicle_id', vehicleId)
-    const { data, error } = await q
-    if (error) throw error
-    return (data ?? []).map((r) => numMap(r as Record<string, unknown>, ['amount']) as unknown as ExpenseRecord)
+    const rows = await fetchAll<Record<string, unknown>>('expense_records', 'date', true, vehicleId)
+    return rows.map((r) => numMap(r, ['amount']) as unknown as ExpenseRecord)
   },
 
   async budgets(): Promise<ExpenseBudget[]> {
@@ -94,12 +117,9 @@ export const queries = {
 
   async income(vehicleId?: string): Promise<IncomeRecord[]> {
     if (!supabase) return []
-    let q = supabase.from('income_records').select('*').order('date')
-    if (vehicleId) q = q.eq('vehicle_id', vehicleId)
-    const { data, error } = await q
-    if (error) throw error
-    return (data ?? []).map((r) =>
-      numMap(r as Record<string, unknown>, [
+    const rows = await fetchAll<Record<string, unknown>>('income_records', 'date', true, vehicleId)
+    return rows.map((r) =>
+      numMap(r, [
         'amount',
         'gross_amount',
         'commission',
@@ -112,21 +132,15 @@ export const queries = {
 
   async odometerReadings(vehicleId?: string): Promise<OdometerReading[]> {
     if (!supabase) return []
-    let q = supabase.from('odometer_readings').select('*').order('recorded_at')
-    if (vehicleId) q = q.eq('vehicle_id', vehicleId)
-    const { data, error } = await q
-    if (error) throw error
-    return (data ?? []).map((r) => numMap(r as Record<string, unknown>, ['reading']) as unknown as OdometerReading)
+    const rows = await fetchAll<Record<string, unknown>>('odometer_readings', 'recorded_at', true, vehicleId)
+    return rows.map((r) => numMap(r, ['reading']) as unknown as OdometerReading)
   },
 
   async driverShifts(vehicleId?: string): Promise<DriverShift[]> {
     if (!supabase) return []
-    let q = supabase.from('driver_shifts').select('*').order('started_at', { ascending: false })
-    if (vehicleId) q = q.eq('vehicle_id', vehicleId)
-    const { data, error } = await q
-    if (error) throw error
-    return (data ?? []).map((r) =>
-      numMap(r as Record<string, unknown>, ['start_odometer', 'end_odometer']) as unknown as DriverShift,
+    const rows = await fetchAll<Record<string, unknown>>('driver_shifts', 'started_at', false, vehicleId)
+    return rows.map((r) =>
+      numMap(r, ['start_odometer', 'end_odometer']) as unknown as DriverShift,
     )
   },
 
