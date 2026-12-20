@@ -123,6 +123,11 @@ export const ar: Record<string, string> = {
   '6 months': '6 أشهر',
   '1 year': 'سنة',
   'All time': 'كل الفترات',
+  'This month': 'هذا الشهر',
+  'Last month': 'الشهر الماضي',
+  'This week': 'هذا الأسبوع',
+  'This year': 'هذه السنة',
+  'Custom range': 'نطاق مخصص',
 
   // ---------- Dashboard ----------
   'Pick a vehicle to see its numbers': 'اختر سيارة لعرض أرقامها',
