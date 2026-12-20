@@ -324,7 +324,7 @@ export function ProfitabilityPage({ onGoToVehicle }: { onGoToVehicle: () => void
   const activeScopeVehicle = activeVehicle
   const useAll = scope === 'all'
   const singleScopeVehicles = activeScopeVehicle ? [activeScopeVehicle] : []
-  const scopeVehicles = useAll ? vehicles : singleScopeVehicles
+  const scopeVehicles = useMemo(() => useAll ? vehicles : singleScopeVehicles, [useAll, vehicles, activeScopeVehicle])
 
   const profit = useMemo(() => {
     const { from, to } = range

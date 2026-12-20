@@ -292,7 +292,7 @@ export function computeProfitability(input: ProfitabilityInput): Profitability {
 
   const depKm = vehicle ? depreciationPerKm(vehicle) : null
   const readingDist = distanceFromReadings(readings, from, to)
-  const fuelDist = distanceDriven(fuel, from)
+  const fuelDist = distanceDriven(fuel, from, to)
   const distanceKm = readingDist ?? (fuelDist > 0 ? fuelDist : null)
 
   const periodDepreciation =

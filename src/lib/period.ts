@@ -29,6 +29,8 @@ const MONDAY_OFFSET = -6
 const WEEK_DAYS = 6
 const LAST_MONTH = 11
 const LAST_DAY = 31
+const PAD_LENGTH: number = 2
+const PAD_ZERO: string = '0'
 
 function startOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1)
@@ -62,8 +64,13 @@ function endOfYear(date: Date): Date {
   return new Date(date.getFullYear(), LAST_MONTH, LAST_DAY, END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS)
 }
 
+function pad2(v: number): string {
+  return String(v).padStart(PAD_LENGTH, PAD_ZERO)
+}
+
 function toISODate(date: Date): string {
-  return date.toISOString().split('T')[0]
+  // local calendar date, not UTC (toISOString shifts back a day in +offset zones)
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
 }
 
 type Resolver = (today: Date, customFrom?: string, customTo?: string) => PeriodRange
@@ -146,11 +153,9 @@ function dispatchPeriodChange(range: PeriodRange) {
 
 function listenPeriodChange(cb: (range: PeriodRange) => void) {
   if (typeof window === 'undefined') return () => {}
-  window.addEventListener(EVENT_NAME, (e: Event) => {
-    const ce = e as CustomEvent<PeriodRange>
-    cb(ce.detail)
-  })
-  return () => window.removeEventListener(EVENT_NAME, (e: Event) => cb((e as CustomEvent<PeriodRange>).detail))
+  const listener = (e: Event) => cb((e as CustomEvent<PeriodRange>).detail)
+  window.addEventListener(EVENT_NAME, listener)
+  return () => window.removeEventListener(EVENT_NAME, listener)
 }
 
 export function usePeriod(): [
