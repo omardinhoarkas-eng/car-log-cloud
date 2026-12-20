@@ -45,7 +45,9 @@ import {
 } from '../components/ui'
 import { EXPENSE_CATEGORIES, expenseLabel } from '../lib/catalog'
 import { inRange } from '../lib/calc'
-import { usePeriod, PERIOD_PRESETS, type PeriodPreset } from '../lib/period'
+import { usePeriod } from '../lib/period'
+import type { PeriodPreset } from '../lib/types'
+import { PeriodPicker } from '../components/PeriodPicker'
 import { downloadCsv, downloadXlsx } from '../lib/exporters'
 import { displayDistance, formatDate, formatCurrency, formatNumber, todayISO, unitLabel } from '../lib/format'
 import type { ExpenseCategory, ExpenseRecord } from '../lib/types'
@@ -285,11 +287,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         subtitle={`Spending and budgets for ${activeVehicle.name}`}
         actions={
           <>
-            <Tabs
-              tabs={PERIOD_PRESETS.map((p) => ({ ...p, label: t(p.label) }))}
-              value={range.preset}
-              onChange={(k) => setPeriod(k as PeriodPreset)}
-            />
+            <PeriodPicker />
             {tab === 'budgets' ? (
               <ExportButtons
                 hasRows={EXPENSE_CATEGORIES.length > 0}

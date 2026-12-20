@@ -26,8 +26,9 @@ import {
 } from '../components/ui'
 import { computeAggregates } from '../lib/calc'
 import { formatDate, formatCurrency, formatNumber, todayISO } from '../lib/format'
-import { usePeriod, PERIOD_PRESETS } from '../lib/period'
+import { usePeriod } from '../lib/period'
 import type { PeriodPreset } from '../lib/types'
+import { PeriodPicker } from '../components/PeriodPicker'
 
 const PERCENTAGE_MULTIPLIER = 100
 
@@ -172,7 +173,7 @@ export function Dashboard({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         subtitle={`${range.label} · ${formatDate(todayISO())}`}
         actions={
           <>
-            <Tabs tabs={PERIOD_PRESETS.map((p) => ({ ...p, label: t(p.label) }))} value={range.preset} onChange={(k) => setPeriod(k as PeriodPreset)} />
+            <PeriodPicker />
             <Button variant="outline" size="sm" onClick={() => setIsAddVehicleOpen(true)}>
               <Plus className="size-3.5" /> {t('Add vehicle')}
             </Button>

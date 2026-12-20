@@ -25,7 +25,9 @@ import { downloadCsv, downloadXlsx } from '../lib/exporters'
 import { displayDistance, formatDate, formatCurrency, formatNumber, todayISO, unitLabel } from '../lib/format'
 import type { FuelRecord } from '../lib/types'
 import { useI18n } from '../context/i18n'
-import { usePeriod, PERIOD_PRESETS, type PeriodPreset } from '../lib/period'
+import { usePeriod } from '../lib/period'
+import type { PeriodPreset } from '../lib/types'
+import { PeriodPicker } from '../components/PeriodPicker'
 
 const DECIMAL_PLACES = 2
 const ZERO_COST_THRESHOLD = 0
@@ -285,7 +287,7 @@ export function FuelPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         subtitle={`${range.label} · ${t('Fill-ups and efficiency for')} ${activeVehicle.name}`}
         actions={
           <>
-            <Tabs tabs={PERIOD_PRESETS.map((p) => ({ ...p, label: t(p.label) }))} value={range.preset} onChange={(k) => setPeriod(k as PeriodPreset)} />
+            <PeriodPicker />
             <ExportButtons
               hasRows={records.length > 0}
               entity="Fuel Records"

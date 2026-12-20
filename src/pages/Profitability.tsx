@@ -28,8 +28,9 @@ import {
   displayDistance,
   todayISO,
 } from '../lib/format'
-import { usePeriod, PERIOD_PRESETS } from '../lib/period'
+import { usePeriod } from '../lib/period'
 import type { PeriodPreset, Vehicle } from '../lib/types'
+import { PeriodPicker } from '../components/PeriodPicker'
 
 const ZERO = 0
 const UNAVAILABLE = '—'
@@ -409,7 +410,7 @@ export function ProfitabilityPage({ onGoToVehicle }: { onGoToVehicle: () => void
         subtitle={range.label}
         actions={
           <>
-            <Tabs tabs={PERIOD_PRESETS.map((p) => ({ ...p, label: t(p.label) }))} value={range.preset} onChange={(k) => setPeriod(k as PeriodPreset)} />
+            <PeriodPicker />
             <Select
               value={scope}
               onChange={(e) => setScope(e.target.value as Scope)}

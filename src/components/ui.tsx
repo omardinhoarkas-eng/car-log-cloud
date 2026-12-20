@@ -147,6 +147,8 @@ const FIELD_BASE =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ' +
   'disabled:opacity-50 disabled:cursor-not-allowed dark:bg-surface dark:border-hair dark:text-ink'
 
+export { FIELD_BASE }
+
 export function Input({
   className,
   ...rest

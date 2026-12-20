@@ -24,8 +24,9 @@ import { INCOME_SOURCES, incomeLabel } from '../lib/catalog'
 import { downloadCsv, downloadXlsx } from '../lib/exporters'
 import { formatCurrency, formatNumber, formatDate, todayISO } from '../lib/format'
 import { distanceDriven, inRange } from '../lib/calc'
-import { usePeriod, PERIOD_PRESETS } from '../lib/period'
+import { usePeriod } from '../lib/period'
 import type { IncomeRecord, IncomeSource, PeriodPreset } from '../lib/types'
+import { PeriodPicker } from '../components/PeriodPicker'
 
 // Warn when there are fewer than ~1 income record per 100 km driven.
 const KM_PER_INCOME_RECORD = 100
@@ -47,7 +48,7 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
   const currency = settings?.currency ?? 'EGP'
   const vehicleId = activeVehicle?.id ?? ''
 
-  const periodTabs = PERIOD_PRESETS.map((p) => ({ ...p, label: t(p.label) }))
+  // PeriodTabs replaced by PeriodPicker
   const [range, setPeriod] = usePeriod()
   const [modalOpen, setModalOpen] = useState(false)
   const [editingRecord, setEditingRecord] = useState<IncomeRecord | null>(null)
@@ -225,7 +226,7 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
         subtitle={`${t('Earnings for')} ${activeVehicle.name} · ${range.label}`}
         actions={
           <>
-            <Tabs tabs={periodTabs} value={range.preset} onChange={(k) => setPeriod(k as PeriodPreset)} />
+            <PeriodPicker />
             <ExportButtons
               hasRows={recordsInPeriod.length > 0}
               entity={t('Income Records')}

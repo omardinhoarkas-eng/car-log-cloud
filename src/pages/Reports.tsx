@@ -25,8 +25,9 @@ import {
   todayISO,
   unitLabel,
 } from '../lib/format'
-import { usePeriod, PERIOD_PRESETS } from '../lib/period'
+import { usePeriod } from '../lib/period'
 import type { PeriodPreset } from '../lib/types'
+import { PeriodPicker } from '../components/PeriodPicker'
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -259,7 +260,7 @@ export function ReportsPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
           subtitle={`${vehicle.name} · ${range.label}`}
           actions={
             <>
-              <Tabs tabs={PERIOD_PRESETS.map((p) => ({ ...p, label: t(p.label) }))} value={range.preset} onChange={(k) => setPeriod(k as PeriodPreset)} />
+              <PeriodPicker />
               <Button variant="outline" size="sm" onClick={onGoToVehicle}>
                 <ChevronDown className="size-3.5" /> {t('Change vehicle')}
               </Button>
