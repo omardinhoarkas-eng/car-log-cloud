@@ -451,6 +451,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                               size="sm"
                               onClick={() => openEdit(r)}
                               title={t('Edit record')}
+                              aria-label={t('Edit record')}
                             >
                               <Edit2 className="size-3.5 text-faint" />
                             </Button>
@@ -459,6 +460,7 @@ export function ExpensesPage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                               size="sm"
                               onClick={() => setDeletingId(r.id)}
                               title={t('Delete record')}
+                              aria-label={t('Delete record')}
                             >
                               <Trash2 className="size-3.5 text-neg" />
                             </Button>

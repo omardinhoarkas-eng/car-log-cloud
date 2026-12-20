@@ -23,6 +23,7 @@ import {
   Kpi,
   PageHeader,
   Tabs,
+  CHART_COLORS,
 } from '../components/ui'
 import { computeAggregates } from '../lib/calc'
 import { formatDate, formatCurrency, formatNumber, todayISO } from '../lib/format'
@@ -32,13 +33,6 @@ import { PeriodPicker } from '../components/PeriodPicker'
 
 const PERCENTAGE_MULTIPLIER = 100
 
-// Chart constants (mirrored from Reports.tsx so both charts share tokens)
-const CHART_COLORS = {
-  income: 'var(--pos)',
-  fuel: 'var(--fuel)',
-  maintenance: 'var(--maint)',
-  other: 'var(--neg)',
-}
 const TICK_FONT = 11
 const BAR_RADIUS = 4
 const PAD_LEN = 2

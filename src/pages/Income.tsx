@@ -370,6 +370,7 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                             size="sm"
                             onClick={() => openEdit(r)}
                             title={t('Edit record')}
+                            aria-label={t('Edit record')}
                           >
                             <Edit2 className="size-3.5 text-muted" />
                           </Button>
@@ -378,6 +379,7 @@ export function IncomePage({ onGoToVehicle }: { onGoToVehicle: () => void }) {
                             size="sm"
                             onClick={() => setDeletingId(r.id)}
                             title={t('Delete record')}
+                            aria-label={t('Delete record')}
                           >
                             <Trash2 className="size-3.5 text-neg" />
                           </Button>

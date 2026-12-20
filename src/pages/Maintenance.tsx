@@ -677,6 +677,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                             size="sm"
                             onClick={() => openEditHistory(r)}
                             title={t('Edit record')}
+                            aria-label={t('Edit record')}
                           >
                             <Edit2 className="size-3.5 text-faint" />
                           </Button>
@@ -685,6 +686,7 @@ export function MaintenancePage({ onGoToVehicle }: { onGoToVehicle: () => void }
                             size="sm"
                             onClick={() => setDeletingRecordId(r.id)}
                             title={t('Delete record')}
+                            aria-label={t('Delete record')}
                           >
                             <Trash2 className="size-3.5 text-neg" />
                           </Button>

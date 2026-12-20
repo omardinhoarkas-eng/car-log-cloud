@@ -736,6 +736,15 @@ export function useToast(): ToastCtx {
   return v
 }
 
+// ---------------------------------------------------------------- Chart colors
+// Shared by Dashboard and Reports so series keep their tokens in one place
+export const CHART_COLORS = {
+  income: 'var(--pos)',
+  fuel: 'var(--fuel)',
+  maintenance: 'var(--maint)',
+  other: 'var(--neg)',
+}
+
 // ---------------------------------------------------------------- KPI tile
 export function Kpi({
   label,

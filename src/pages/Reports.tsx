@@ -13,6 +13,7 @@ import {
   Kpi,
   PageHeader,
   Tabs,
+  CHART_COLORS,
 } from '../components/ui'
 import { computeAggregates, inRange } from '../lib/calc'
 import { downloadCsv, downloadXlsx } from '../lib/exporters'
@@ -45,13 +46,6 @@ import {
   Area,
 } from 'recharts'
 
-
-const CHART_COLORS = {
-  income: 'var(--pos)',
-  fuel: 'var(--fuel)',
-  maintenance: 'var(--maint)',
-  other: 'var(--neg)',
-}
 
 const SOURCE_COLORS = ['var(--pos)', 'var(--fuel)', 'var(--maint)', 'var(--neg)', 'var(--accent)']
 
